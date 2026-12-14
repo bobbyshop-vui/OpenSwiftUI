@@ -133,7 +133,11 @@ private struct AppKitTextField: NSViewRepresentable {
         }
 
         @objc override func controlTextDidEndEditing(_ notification: Notification) {
-            (notification.object as? FocusTextField)?.focus.reportFocus(false)
+            if let field = notification.object as? FocusTextField {
+                MainActor.assumeIsolated {
+                    field.focus.reportFocus(false)
+                }
+            }
             onEditingChanged(false)
             // AppKit uses 0x10 for Return; losing focus or pressing Tab is not a submit.
             if (notification.userInfo?["NSTextMovement"] as? Int) == 0x10 {
