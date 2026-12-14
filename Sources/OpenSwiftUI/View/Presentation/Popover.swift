@@ -69,6 +69,11 @@ private struct PopoverHost<Content: View>: NSViewRepresentable {
         private var preferredEdge: NSRectEdge?
         private var updateScheduled = false
 
+        // The NSRectEdge values are shared by both SDKs even when imported case names differ.
+        private enum RectEdge: UInt {
+            case minX = 0, minY = 1, maxX = 2, maxY = 3
+        }
+
         override var isFlipped: Bool { true }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -137,7 +142,7 @@ private struct PopoverHost<Content: View>: NSViewRepresentable {
             let size = CGSize(width: max(1, ideal.width), height: max(1, ideal.height))
             let rect = positioningRect(for: configuration.anchor, direction: environment.layoutDirection)
             let leftToRight = environment.layoutDirection == .leftToRight
-            let geometryEdge: CGRectEdge = switch configuration.edge {
+            let geometryEdge: RectEdge = switch configuration.edge {
             case .top: .minY
             case .bottom: .maxY
             case .leading: leftToRight ? .minX : .maxX
