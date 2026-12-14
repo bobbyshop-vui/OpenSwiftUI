@@ -402,6 +402,7 @@ extension DisplayList.ViewUpdater.Platform {
                 let hasZeroScale = effect.scale == 0
                 layer.scale = hasZeroScale ? 1.0 : CGFloat(effect.scale)
                 layer.allowsInPlaceFiltering = hasZeroScale
+                layer.backgroundFilters = effect.filters.caFilters()
                 layer.backgroundColor = effect.color.cgColor
                 let groupID = state.pointee.backdropGroupID
                 layer.groupName = groupID == 0 ? nil : "OpenSwiftUI-\(groupID)"

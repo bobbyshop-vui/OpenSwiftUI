@@ -185,11 +185,30 @@ public struct Material: Sendable {
 // TODO
 
 extension Material: ShapeStyle {
-    // FIXME
+    /// The material used for system bars.
+    @available(OpenSwiftUI_v3_0, *)
+    public static let bar = Material(id: .systemBars)
 
     package static let regular = Material(id: .regular)
 
     package static let thick = Material(id: .thick)
+
+    @available(OpenSwiftUI_v3_0, *)
+    public func _apply(to shape: inout _ShapeStyle_Shape) {
+        guard id == .systemBars else { return }
+        let material = resolve(in: shape.environment)
+        if case let .resolveStyle(name, levels) = shape.operation, !levels.isEmpty {
+            shape.stylePack[name, levels.lowerBound] = .init(.backgroundMaterial(material))
+        } else {
+            Color(material.barBackground)._apply(to: &shape)
+        }
+    }
+}
+
+extension Material.ResolvedMaterial {
+    var barBackground: Color.Resolved {
+        Color.Resolved(white: colorScheme == .dark ? 0.14 : 0.94)
+    }
 }
 
 package struct ForegroundMaterialStyle: ShapeStyle, PrimitiveShapeStyle {
