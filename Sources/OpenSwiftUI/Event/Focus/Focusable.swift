@@ -63,11 +63,12 @@ extension View {
 #if os(macOS)
 @MainActor
 final class AppKitFocusBinding {
-    private let view: @MainActor () -> NSView?
+    // Set during construction and read only by main-actor methods.
+    nonisolated(unsafe) private weak var view: NSView?
     private var request: FocusRequest?
 
     nonisolated init(view: NSView) {
-        self.view = { [weak view] in view }
+        self.view = view
     }
 
     func configure(_ request: FocusRequest?, relinquish: Bool = false) {
@@ -91,7 +92,7 @@ final class AppKitFocusBinding {
         // AppKit may synchronously call focus observers while switching
         // responders. Make that change after the view graph finishes updating.
         DispatchQueue.main.async { [weak self] in
-            guard let self, let view = self.view(), let window = view.window else { return }
+            guard let self, let view = self.view, let window = view.window else { return }
             #if OPENSWIFTUI_DARLING
             let acceptsFocus = view.acceptsFirstResponder()
             #else
@@ -115,7 +116,7 @@ final class AppKitFocusBinding {
     }
 
     private var hasFocus: Bool {
-        guard let view = view(), let responder = view.window?.firstResponder else { return false }
+        guard let view, let responder = view.window?.firstResponder else { return false }
         return responder === view || responder === (view as? NSControl)?.currentEditor()
     }
 }
