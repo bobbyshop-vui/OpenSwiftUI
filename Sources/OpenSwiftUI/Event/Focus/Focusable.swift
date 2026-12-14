@@ -63,11 +63,11 @@ extension View {
 #if os(macOS)
 @MainActor
 final class AppKitFocusBinding {
-    private weak var view: NSView?
+    private let view: @MainActor () -> NSView?
     private var request: FocusRequest?
 
-    init(view: NSView) {
-        self.view = view
+    nonisolated init(view: NSView) {
+        self.view = { [weak view] in view }
     }
 
     func configure(_ request: FocusRequest?, relinquish: Bool = false) {
@@ -91,7 +91,7 @@ final class AppKitFocusBinding {
         // AppKit may synchronously call focus observers while switching
         // responders. Make that change after the view graph finishes updating.
         DispatchQueue.main.async { [weak self] in
-            guard let self, let view = self.view, let window = view.window else { return }
+            guard let self, let view = self.view(), let window = view.window else { return }
             #if OPENSWIFTUI_DARLING
             let acceptsFocus = view.acceptsFirstResponder()
             #else
@@ -115,7 +115,7 @@ final class AppKitFocusBinding {
     }
 
     private var hasFocus: Bool {
-        guard let view, let responder = view.window?.firstResponder else { return false }
+        guard let view = view(), let responder = view.window?.firstResponder else { return false }
         return responder === view || responder === (view as? NSControl)?.currentEditor()
     }
 }
@@ -152,7 +152,7 @@ private struct FocusResponder: NSViewRepresentable {
 
     final class ResponderView: NSView {
         private var isFocusable = false
-        private lazy var focus = MainActor.assumeIsolated { AppKitFocusBinding(view: self) }
+        private lazy var focus = AppKitFocusBinding(view: self)
 
         // The Darling SDK imports this Objective-C selector as a method.
         #if OPENSWIFTUI_DARLING

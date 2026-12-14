@@ -85,7 +85,7 @@ private struct AppKitTextField: NSViewRepresentable {
     }
 
     final class FocusTextField: NSTextField {
-        lazy var focus = MainActor.assumeIsolated { AppKitFocusBinding(view: self) }
+        lazy var focus = AppKitFocusBinding(view: self)
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
