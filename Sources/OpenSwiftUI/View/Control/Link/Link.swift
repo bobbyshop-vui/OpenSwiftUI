@@ -71,13 +71,15 @@ public struct Link<Label>: View where Label: View {
     var destination: LinkDestination
 }
 
-// extension Link where Label == Text {
-//    public init(_ titleKey: LocalizedStringKey, destination: URL) {
-//
-//    }
-//
-//    @_disfavoredOverload
-//    public init<S>(_ title: S, destination: URL) where S : StringProtocol {
-//
-//    }
-// }
+extension Link where Label == Text {
+    /// Creates a link with a localized text label.
+    public init(_ titleKey: LocalizedStringKey, destination: URL) {
+        self.init(destination: destination) { Text(titleKey) }
+    }
+
+    /// Creates a link with a text label from a string value.
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, destination: URL) {
+        self.init(destination: destination) { Text(title) }
+    }
+}

@@ -8,7 +8,7 @@
 
 import Foundation
 
-struct LinkDestination {
+struct LinkDestination: DynamicProperty {
     var configuration: Configuration
 
     @Environment(\.openURL)
