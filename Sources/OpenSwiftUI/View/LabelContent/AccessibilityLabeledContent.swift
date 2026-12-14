@@ -145,17 +145,11 @@ public struct AccessibilityAttachmentModifier: PrimitiveViewModifier, MultiViewM
         body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
     ) -> _ViewOutputs {
         var outputs = body(_Graph(), inputs)
-        let child = OptionalAttribute(outputs.preferences[AccessibilityAttachment.Key.self])
-        outputs.preferences.makePreferenceWriter(
+        outputs.preferences.makePreferenceTransformer(
             inputs: inputs.preferences,
             key: AccessibilityAttachment.Key.self,
-            value: Attribute(AttachmentPreference(
-                modifier: modifier.value,
-                child: child,
-                size: inputs.animatedSize(),
-                position: inputs.animatedPosition(),
-                transform: inputs.transform
-            ))
+            transform: Attribute(AttachmentPreference(modifier: modifier.value, size: inputs.animatedSize(),
+                position: inputs.animatedPosition(), transform: inputs.transform))
         )
         return outputs
     }
@@ -170,19 +164,18 @@ public struct AccessibilityAttachmentModifier: PrimitiveViewModifier, MultiViewM
 
     private struct AttachmentPreference: Rule {
         @Attribute var modifier: AccessibilityAttachmentModifier
-        @OptionalAttribute var child: AccessibilityAttachment.Tree?
         @Attribute var size: ViewSize
         @Attribute var position: ViewOrigin
         @Attribute var transform: ViewTransform
 
-        var value: AccessibilityAttachment.Tree {
+        var value: (inout AccessibilityAttachment.Tree) -> Void {
             var attachment = modifier.storage.value
             if attachment.identifier != nil {
                 var rect = CGRect(origin: .zero, size: size.value)
                 rect.convert(to: .global, transform: transform.withPosition(position))
                 attachment.frame = rect
             }
-            return .attachment(attachment, child ?? .empty)
+            return { tree in tree = .attachment(attachment, tree) }
         }
     }
 
