@@ -92,7 +92,12 @@ final class AppKitFocusBinding {
         // responders. Make that change after the view graph finishes updating.
         DispatchQueue.main.async { [weak self] in
             guard let self, let view = self.view, let window = view.window else { return }
-            if view.acceptsFirstResponder, self.request?.matches() == true {
+            #if OPENSWIFTUI_DARLING
+            let acceptsFocus = view.acceptsFirstResponder()
+            #else
+            let acceptsFocus = view.acceptsFirstResponder
+            #endif
+            if acceptsFocus, self.request?.matches() == true {
                 if !self.hasFocus {
                     window.makeFirstResponder(view)
                 }
@@ -122,9 +127,9 @@ private struct FocusableModifier: ViewModifier {
     var isFocusable: Bool
 
     func body(content: Content) -> some View {
-        content.background(
+        content.background {
             FocusResponder(isFocusable: isFocusable && isEnabled, request: request)
-        )
+        }
     }
 }
 
@@ -149,7 +154,12 @@ private struct FocusResponder: NSViewRepresentable {
         private var isFocusable = false
         private lazy var focus = AppKitFocusBinding(view: self)
 
+        // The Darling SDK imports this Objective-C selector as a method.
+        #if OPENSWIFTUI_DARLING
+        override func acceptsFirstResponder() -> Bool { isFocusable }
+        #else
         override var acceptsFirstResponder: Bool { isFocusable }
+        #endif
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
