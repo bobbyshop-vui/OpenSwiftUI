@@ -61,6 +61,7 @@ private struct AppKitTextField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> FocusTextField {
         let view = FocusTextField()
+        context.coordinator.focus = view.focus
         view.setDelegate(context.coordinator)
         return view
     }
@@ -110,6 +111,7 @@ private struct AppKitTextField: NSViewRepresentable {
         var onEditingChanged: (Bool) -> Void
         var onCommit: () -> Void
         var onSubmit: (() -> Void)?
+        weak var focus: AppKitFocusBinding?
 
         init(
             text: Binding<String>,
@@ -133,11 +135,7 @@ private struct AppKitTextField: NSViewRepresentable {
         }
 
         @objc override func controlTextDidEndEditing(_ notification: Notification) {
-            if let field = notification.object as? FocusTextField {
-                MainActor.assumeIsolated {
-                    field.focus.reportFocus(false)
-                }
-            }
+            focus?.reportFocus(false)
             onEditingChanged(false)
             // AppKit uses 0x10 for Return; losing focus or pressing Tab is not a submit.
             if (notification.userInfo?["NSTextMovement"] as? Int) == 0x10 {
