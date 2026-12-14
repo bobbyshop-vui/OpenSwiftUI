@@ -59,13 +59,14 @@ private struct AppKitTextField: NSViewRepresentable {
     var onCommit: () -> Void
     var onSubmit: (() -> Void)?
 
-    func makeNSView(context: Context) -> NSTextField {
-        let view = NSTextField()
+    func makeNSView(context: Context) -> FocusTextField {
+        let view = FocusTextField()
         view.setDelegate(context.coordinator)
         return view
     }
 
-    func updateNSView(_ view: NSTextField, context: Context) {
+    func updateNSView(_ view: FocusTextField, context: Context) {
+        view.focus.configure(context.environment.focusRequest)
         context.coordinator.text = $text
         context.coordinator.onEditingChanged = onEditingChanged
         context.coordinator.onCommit = onCommit
@@ -75,8 +76,33 @@ private struct AppKitTextField: NSViewRepresentable {
         }
     }
 
+    static func dismantleNSView(_ view: FocusTextField, coordinator: Coordinator) {
+        view.focus.configure(nil)
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text, onEditingChanged: onEditingChanged, onCommit: onCommit, onSubmit: onSubmit)
+    }
+
+    final class FocusTextField: NSTextField {
+        lazy var focus = AppKitFocusBinding(view: self)
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            focus.scheduleUpdate()
+        }
+
+        override func becomeFirstResponder() -> Bool {
+            guard super.becomeFirstResponder() else { return false }
+            focus.reportFocus(true)
+            return true
+        }
+
+        override func resignFirstResponder() -> Bool {
+            guard super.resignFirstResponder() else { return false }
+            focus.reportFocus(false)
+            return true
+        }
     }
 
     final class Coordinator: PlatformViewCoordinator {
@@ -107,6 +133,7 @@ private struct AppKitTextField: NSViewRepresentable {
         }
 
         @objc override func controlTextDidEndEditing(_ notification: Notification) {
+            (notification.object as? FocusTextField)?.focus.reportFocus(false)
             onEditingChanged(false)
             // AppKit uses 0x10 for Return; losing focus or pressing Tab is not a submit.
             if (notification.userInfo?["NSTextMovement"] as? Int) == 0x10 {

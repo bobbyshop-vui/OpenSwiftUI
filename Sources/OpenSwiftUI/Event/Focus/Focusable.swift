@@ -60,6 +60,60 @@ extension View {
 }
 
 #if os(macOS)
+@MainActor
+final class AppKitFocusBinding {
+    private weak var view: NSView?
+    private var request: FocusRequest?
+
+    init(view: NSView) {
+        self.view = view
+    }
+
+    func configure(_ request: FocusRequest?, relinquish: Bool = false) {
+        let previous = self.request
+        let targetChanged = previous.map { !$0.hasSameTarget(as: request) } ?? (request != nil)
+        let requestChanged = previous?.requested != request?.requested
+        self.request = request
+        if hasFocus, targetChanged {
+            DispatchQueue.main.async { previous?.update(false) }
+            if request?.requested == false {
+                reportFocus(true)
+            }
+        }
+        if targetChanged || requestChanged || relinquish {
+            let dismiss = relinquish || (previous?.requested == true && request?.requested == false)
+            scheduleUpdate(dismiss: dismiss)
+        }
+    }
+
+    func scheduleUpdate(dismiss: Bool = false) {
+        // AppKit may synchronously call focus observers while switching
+        // responders. Make that change after the view graph finishes updating.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let view = self.view, let window = view.window else { return }
+            if view.acceptsFirstResponder, self.request?.matches() == true {
+                if !self.hasFocus {
+                    window.makeFirstResponder(view)
+                }
+            } else if dismiss, self.hasFocus {
+                window.makeFirstResponder(nil)
+            }
+        }
+    }
+
+    func reportFocus(_ focused: Bool) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.hasFocus == focused else { return }
+            self.request?.update(focused)
+        }
+    }
+
+    private var hasFocus: Bool {
+        guard let view, let responder = view.window?.firstResponder else { return false }
+        return responder === view || responder === (view as? NSControl)?.currentEditor()
+    }
+}
+
 @available(OpenSwiftUI_v1_0, *)
 private struct FocusableModifier: ViewModifier {
     @Environment(\.focusRequest) private var request
@@ -92,7 +146,7 @@ private struct FocusResponder: NSViewRepresentable {
 
     final class ResponderView: NSView {
         private var isFocusable = false
-        private var request: FocusRequest?
+        private lazy var focus = AppKitFocusBinding(view: self)
 
         override var acceptsFirstResponder: Bool { isFocusable }
 
@@ -107,58 +161,29 @@ private struct FocusResponder: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             window?.recalculateKeyViewLoop()
-            scheduleFocusUpdate()
+            focus.scheduleUpdate()
         }
 
         override func becomeFirstResponder() -> Bool {
             guard isFocusable, super.becomeFirstResponder() else { return false }
-            reportFocus(true)
+            focus.reportFocus(true)
+            setKeyboardFocusRingNeedsDisplay(bounds)
             return true
         }
 
         override func resignFirstResponder() -> Bool {
             guard super.resignFirstResponder() else { return false }
-            reportFocus(false)
+            focus.reportFocus(false)
+            setKeyboardFocusRingNeedsDisplay(bounds)
             return true
         }
 
         func configure(isFocusable: Bool, request: FocusRequest?) {
-            let focusabilityChanged = self.isFocusable != isFocusable
-            let previous = self.request
-            self.isFocusable = isFocusable
-            self.request = request
-            if window?.firstResponder === self,
-               let previous, !previous.hasSameTarget(as: request) {
-                DispatchQueue.main.async { previous.update(false) }
-            }
-            if focusabilityChanged {
+            if self.isFocusable != isFocusable {
+                self.isFocusable = isFocusable
                 window?.recalculateKeyViewLoop()
             }
-            scheduleFocusUpdate()
-        }
-
-        private func scheduleFocusUpdate() {
-            // Moving first responder can update a focus binding. Let the graph
-            // finish its update before making the AppKit call.
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let window = self.window else { return }
-                let focused = window.firstResponder === self
-                if self.isFocusable, let request = self.request, request.requested, request.matches() {
-                    if !focused {
-                        window.makeFirstResponder(self)
-                    }
-                } else if focused, !self.isFocusable || self.request != nil {
-                    window.makeFirstResponder(nil)
-                }
-            }
-        }
-
-        private func reportFocus(_ focused: Bool) {
-            DispatchQueue.main.async { [weak self] in
-                guard let self, (self.window?.firstResponder === self) == focused else { return }
-                self.request?.update(focused)
-                self.setKeyboardFocusRingNeedsDisplay(self.bounds)
-            }
+            focus.configure(request, relinquish: !isFocusable)
         }
     }
 }
