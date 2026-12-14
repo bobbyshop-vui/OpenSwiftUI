@@ -8,12 +8,18 @@
 public struct Button<Label>: View where Label: View {
     private let action: () -> Void
     private let label: Label
+    @Environment(\.borderedButtonProminence) private var borderedProminence
 
     public init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
         self.action = action
         self.label = label()
     }
 
-    // Darling fork: a tap on the label runs the action. The real Button resolves its ButtonStyle; that is not ported yet.
-    public var body: some View { label.onTapGesture(perform: action) }
+    public var body: some View {
+        if #available(OpenSwiftUI_v3_0, *), let borderedProminence {
+            BorderedButtonSurface(label: label, action: action, prominent: borderedProminence)
+        } else {
+            label.onTapGesture(perform: action)
+        }
+    }
 }
