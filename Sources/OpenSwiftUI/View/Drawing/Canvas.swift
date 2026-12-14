@@ -55,6 +55,9 @@ private struct CanvasSurface: NSViewRepresentable {
         view.configuration = Configuration(
             renderer: renderer, environment: context.environment, isOpaque: isOpaque, colorMode: colorMode
         )
+        #if OPENSWIFTUI_DARLING
+        view.isOpaque = isOpaque
+        #endif
         view.wantsLayer = rendersAsynchronously
         view.layer?.drawsAsynchronously = rendersAsynchronously
         view.needsDisplay = true
@@ -71,7 +74,9 @@ private struct CanvasSurface: NSViewRepresentable {
         var configuration: Configuration?
 
         override var isFlipped: Bool { true }
+        #if !OPENSWIFTUI_DARLING
         override var isOpaque: Bool { configuration?.isOpaque ?? false }
+        #endif
 
         override func setFrameSize(_ newSize: NSSize) {
             super.setFrameSize(newSize)
@@ -83,8 +88,8 @@ private struct CanvasSurface: NSViewRepresentable {
                   bounds.width > 0, bounds.height > 0 else { return }
             let scale = window?.backingScaleFactor ?? 1
 
-            if let bitmap = makeBitmap(mode: configuration.colorMode, scale: scale) {
-                bitmap.translateBy(x: 0, y: CGFloat(bitmap.height))
+            if let (bitmap, height) = makeBitmap(mode: configuration.colorMode, scale: scale) {
+                bitmap.translateBy(x: 0, y: CGFloat(height))
                 bitmap.scaleBy(x: scale, y: -scale)
                 render(configuration, in: bitmap, scale: scale)
                 if let image = bitmap.makeImage() {
@@ -107,7 +112,7 @@ private struct CanvasSurface: NSViewRepresentable {
             }
         }
 
-        private func makeBitmap(mode: ColorRenderingMode, scale: CGFloat) -> CGContext? {
+        private func makeBitmap(mode: ColorRenderingMode, scale: CGFloat) -> (CGContext, Int)? {
             guard mode != .nonLinear,
                   let width = Int(exactly: (bounds.width * scale).rounded(.up)),
                   let height = Int(exactly: (bounds.height * scale).rounded(.up)),
@@ -116,12 +121,22 @@ private struct CanvasSurface: NSViewRepresentable {
             let extended = mode == .extendedLinear
             guard let colorSpace = CGColorSpace(name: extended ? CGColorSpace.extendedLinearSRGB : CGColorSpace.linearSRGB)
             else { return nil }
-            let format = CGImageAlphaInfo.premultipliedLast.rawValue
-                | (extended ? CGBitmapInfo.floatComponents.rawValue : 0)
-            return CGContext(
-                data: nil, width: width, height: height, bitsPerComponent: extended ? 16 : 8,
+            let bitsPerComponent = extended ? 16 : 8
+            let alpha = CGImageAlphaInfo.premultipliedLast.rawValue
+            #if OPENSWIFTUI_DARLING
+            let format = alpha | (extended ? UInt32(kCGBitmapFloatComponents) : 0)
+            let context = CGBitmapContextCreate(
+                nil, width, height, bitsPerComponent, 0, colorSpace, format
+            )?.takeRetainedValue()
+            #else
+            let format = alpha | (extended ? CGBitmapInfo.floatComponents.rawValue : 0)
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: bitsPerComponent,
                 bytesPerRow: 0, space: colorSpace, bitmapInfo: format
             )
+            #endif
+            guard let context else { return nil }
+            return (context, height)
         }
     }
 }

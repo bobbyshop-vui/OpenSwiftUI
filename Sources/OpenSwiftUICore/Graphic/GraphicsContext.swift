@@ -556,9 +556,16 @@ extension GraphicsContext {
     /// Fills a path with the given shading and fill rule.
     public func fill(_ path: Path, with shading: Shading, style: FillStyle = FillStyle()) {
         withCGContext { context in
+            let color = shading.color.provider.resolve(in: storage.environment).cgColor
+            #if OPENSWIFTUI_DARLING
+            CGContextSetShouldAntialias(context, style.isAntialiased)
+            CGContextSetFillColorWithColor(context, color)
+            CGContextBeginPath(context)
+            #else
             context.setShouldAntialias(style.isAntialiased)
-            context.setFillColor(shading.color.provider.resolve(in: storage.environment).cgColor)
+            context.setFillColor(color)
             context.beginPath()
+            #endif
             context.addPath(path.cgPath)
             context.fillPath(using: style.isEOFilled ? .evenOdd : .winding)
         }
@@ -572,15 +579,25 @@ extension GraphicsContext {
     /// Strokes a path using the supplied line characteristics.
     public func stroke(_ path: Path, with shading: Shading, style: StrokeStyle) {
         withCGContext { context in
-            context.setStrokeColor(shading.color.provider.resolve(in: storage.environment).cgColor)
+            let color = shading.color.provider.resolve(in: storage.environment).cgColor
+            #if OPENSWIFTUI_DARLING
+            CGContextSetStrokeColorWithColor(context, color)
+            CGContextSetLineWidth(context, style.lineWidth)
+            CGContextSetLineCap(context, style.lineCap)
+            CGContextSetLineJoin(context, style.lineJoin)
+            CGContextSetMiterLimit(context, style.miterLimit)
+            CGContextBeginPath(context)
+            #else
+            context.setStrokeColor(color)
             context.setLineWidth(style.lineWidth)
             context.setLineCap(style.lineCap)
             context.setLineJoin(style.lineJoin)
             context.setMiterLimit(style.miterLimit)
-            context.setLineDash(phase: style.dashPhase, lengths: style.dash)
             context.beginPath()
+            #endif
+            context.setLineDash(phase: style.dashPhase, lengths: style.dash)
             context.addPath(path.cgPath)
-            context.strokePath()
+            context.drawPath(using: .stroke)
         }
     }
     #endif
@@ -651,10 +668,18 @@ extension GraphicsContext {
         context.translateBy(x: translation.width, y: translation.height)
         context.concatenate(transform)
         if opacity != 1 {
+            #if OPENSWIFTUI_DARLING
+            CGContextSetAlpha(context, CGFloat(opacity))
+            #else
             context.setAlpha(CGFloat(opacity))
+            #endif
         }
         if blendMode != .normal, let mode = CGBlendMode(rawValue: blendMode.rawValue) {
+            #if OPENSWIFTUI_DARLING
+            CGContextSetBlendMode(context, mode)
+            #else
             context.setBlendMode(mode)
+            #endif
         }
         try content(context)
     }
