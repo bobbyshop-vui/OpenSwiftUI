@@ -149,7 +149,13 @@ public struct AccessibilityAttachmentModifier: PrimitiveViewModifier, MultiViewM
         outputs.preferences.makePreferenceWriter(
             inputs: inputs.preferences,
             key: AccessibilityAttachment.Key.self,
-            value: Attribute(AttachmentPreference(modifier: modifier.value, child: child))
+            value: Attribute(AttachmentPreference(
+                modifier: modifier.value,
+                child: child,
+                size: inputs.animatedSize(),
+                position: inputs.animatedPosition(),
+                transform: inputs.transform
+            ))
         )
         return outputs
     }
@@ -165,13 +171,18 @@ public struct AccessibilityAttachmentModifier: PrimitiveViewModifier, MultiViewM
     private struct AttachmentPreference: Rule {
         @Attribute var modifier: AccessibilityAttachmentModifier
         @OptionalAttribute var child: AccessibilityAttachment.Tree?
+        @Attribute var size: ViewSize
+        @Attribute var position: ViewOrigin
+        @Attribute var transform: ViewTransform
 
         var value: AccessibilityAttachment.Tree {
-            var tree = AccessibilityAttachment.Tree.leaf(modifier.storage.value)
-            if let child {
-                AccessibilityAttachment.Key.reduce(value: &tree) { child }
+            var attachment = modifier.storage.value
+            if attachment.identifier != nil {
+                var rect = CGRect(origin: .zero, size: size.value)
+                rect.convert(to: .global, transform: transform.withPosition(position))
+                attachment.frame = rect
             }
-            return tree
+            return .attachment(attachment, child ?? .empty)
         }
     }
 
@@ -187,6 +198,8 @@ public struct AccessibilityAttachmentModifier: PrimitiveViewModifier, MultiViewM
 
 package struct AccessibilityAttachment {
     package var isHidden = false
+    var identifier: String?
+    var frame: CGRect?
     package var traits: AccessibilityTraits = []
     package var removedTraits: AccessibilityTraits = []
 }
@@ -199,6 +212,22 @@ extension View {
             content: self,
             modifier: AccessibilityAttachmentModifier(
                 storage: MutableBox(AccessibilityAttachment(isHidden: hidden)),
+                behavior: nil
+            )
+        )
+    }
+}
+
+@available(OpenSwiftUI_v2_0, *)
+extension View {
+    /// Gives this view an identifier for accessibility clients and UI tests.
+    nonisolated public func accessibilityIdentifier(
+        _ identifier: String
+    ) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        ModifiedContent(
+            content: self,
+            modifier: AccessibilityAttachmentModifier(
+                storage: MutableBox(AccessibilityAttachment(identifier: identifier)),
                 behavior: nil
             )
         )
@@ -245,7 +274,7 @@ extension ModifiedContent where Modifier == AccessibilityAttachmentModifier {
 
 extension AccessibilityAttachment {
     package enum Tree {
-        case leaf(AccessibilityAttachment)
+        indirect case attachment(AccessibilityAttachment, Tree)
         case branch([Tree])
         case empty
     }
