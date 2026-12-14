@@ -196,7 +196,7 @@ extension Material: ShapeStyle {
     @available(OpenSwiftUI_v3_0, *)
     public func _apply(to shape: inout _ShapeStyle_Shape) {
         guard id == .systemBars else { return }
-        let material = resolve(in: shape.environment)
+        let material = resolve(in: shape.environment, role: shape.role)
         if case let .resolveStyle(name, levels) = shape.operation, !levels.isEmpty {
             shape.stylePack[name, levels.lowerBound] = .init(.backgroundMaterial(material))
         } else {
