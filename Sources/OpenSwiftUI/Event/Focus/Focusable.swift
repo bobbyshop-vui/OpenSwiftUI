@@ -87,7 +87,7 @@ final class AppKitFocusBinding {
         }
     }
 
-    func scheduleUpdate(dismiss: Bool = false) {
+    nonisolated func scheduleUpdate(dismiss: Bool = false) {
         // AppKit may synchronously call focus observers while switching
         // responders. Make that change after the view graph finishes updating.
         DispatchQueue.main.async { [weak self] in
@@ -107,7 +107,7 @@ final class AppKitFocusBinding {
         }
     }
 
-    func reportFocus(_ focused: Bool) {
+    nonisolated func reportFocus(_ focused: Bool) {
         DispatchQueue.main.async { [weak self] in
             guard let self, self.hasFocus == focused else { return }
             self.request?.update(focused)
@@ -152,7 +152,7 @@ private struct FocusResponder: NSViewRepresentable {
 
     final class ResponderView: NSView {
         private var isFocusable = false
-        private lazy var focus = AppKitFocusBinding(view: self)
+        private lazy var focus = MainActor.assumeIsolated { AppKitFocusBinding(view: self) }
 
         // The Darling SDK imports this Objective-C selector as a method.
         #if OPENSWIFTUI_DARLING
@@ -189,6 +189,7 @@ private struct FocusResponder: NSViewRepresentable {
             return true
         }
 
+        @MainActor
         func configure(isFocusable: Bool, request: FocusRequest?) {
             if self.isFocusable != isFocusable {
                 self.isFocusable = isFocusable
