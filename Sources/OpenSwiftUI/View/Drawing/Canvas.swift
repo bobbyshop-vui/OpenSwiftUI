@@ -6,12 +6,13 @@ public import OpenSwiftUICore
 
 /// A view that draws into a canvas at its current layout size.
 @available(OpenSwiftUI_v3_0, *)
-public struct Canvas<Symbols: View>: View {
+nonisolated public struct Canvas<Symbols: View>: View {
     public var renderer: (inout GraphicsContext, CGSize) -> Void
     public var isOpaque: Bool
     public var colorMode: ColorRenderingMode
     public var rendersAsynchronously: Bool
 
+    @MainActor
     public var body: some View {
         CanvasSurface(
             renderer: renderer,
