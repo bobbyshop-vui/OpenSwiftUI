@@ -116,9 +116,9 @@ private struct AppKitSelectableText: NSViewRepresentable, SelectableTextProvider
         guard let cell = nsView.cell as? NSTextFieldCell else {
             return nil
         }
-        let naturalSize = cell.cellSize
-        let width = proposal.width ?? naturalSize.width
-        let bounds = CGRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)
+        let limit: CGFloat = 100_000
+        let naturalWidth = cell.cellSize(forBounds: CGRect(x: 0, y: 0, width: limit, height: limit)).width
+        let bounds = CGRect(x: 0, y: 0, width: min(proposal.width ?? naturalWidth, naturalWidth), height: limit)
         return cell.cellSize(forBounds: bounds)
     }
 }
