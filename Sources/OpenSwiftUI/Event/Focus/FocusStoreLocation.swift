@@ -1,35 +1,30 @@
+import OpenAttributeGraphShims
 @_spi(ForOpenSwiftUIOnly) import OpenSwiftUICore
 
-class FocusStoreLocation<A: Hashable>: AnyLocation<A>, @unchecked Sendable {
+final class FocusStoreLocation<Value: Hashable>: AnyLocation<Value>, @unchecked Sendable {
+    let storage: StoredLocation<Value>
+    let resetValue: Value
+
+    init(resetValue: Value, host: GraphHost?, signal: WeakAttribute<Void>) {
+        self.resetValue = resetValue
+        storage = StoredLocation(initialValue: resetValue, host: host, signal: signal)
+        super.init()
+    }
+
     override var wasRead: Bool {
-        get {
-            _wasRead
-        }
-        set {
-            _wasRead = newValue
-        }
+        get { storage.wasRead }
+        set { storage.wasRead = newValue }
     }
-    
-    override func get() -> A {
-        _openSwiftUIUnimplementedFailure()
+
+    override func get() -> Value {
+        storage.get()
     }
-    
-    override func set(_ value: A, transaction: Transaction) {
-        _openSwiftUIUnimplementedFailure()
+
+    override func set(_ value: Value, transaction: Transaction) {
+        storage.set(value, transaction: transaction)
     }
-    
-    typealias Value = A
-    
-    override init() { _openSwiftUIBaseClassAbstractMethod() }
-    
-    var store: FocusStore
-    weak var host: GraphHost?
-    var resetValue: A
-    var focusSeed: VersionSeed
-    var failedAssignment: (A, VersionSeed)?
-    var resolvedEntry: FocusStore.Entry<A>?
-    var resolvedSeed: VersionSeed
-    var _wasRead: Bool
-    
-    var id: ObjectIdentifier { ObjectIdentifier(self) }
+
+    override func update() -> (Value, Bool) {
+        storage.update()
+    }
 }
