@@ -55,9 +55,6 @@ private struct CanvasSurface: NSViewRepresentable {
         view.configuration = Configuration(
             renderer: renderer, environment: context.environment, isOpaque: isOpaque, colorMode: colorMode
         )
-        #if OPENSWIFTUI_DARLING
-        view.isOpaque = isOpaque
-        #endif
         view.wantsLayer = rendersAsynchronously
         view.layer?.drawsAsynchronously = rendersAsynchronously
         view.needsDisplay = true
@@ -74,7 +71,12 @@ private struct CanvasSurface: NSViewRepresentable {
         var configuration: Configuration?
 
         override var isFlipped: Bool { true }
-        #if !OPENSWIFTUI_DARLING
+        #if OPENSWIFTUI_DARLING
+        override var isOpaque: Bool {
+            get { configuration?.isOpaque ?? false }
+            set { configuration?.isOpaque = newValue }
+        }
+        #else
         override var isOpaque: Bool { configuration?.isOpaque ?? false }
         #endif
 
