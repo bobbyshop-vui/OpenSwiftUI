@@ -7,7 +7,7 @@
 //  ID: DB1D6A7FECCB5A05E5E6B385ABD35CE6 (SwiftUICore)
 
 package import OpenAttributeGraphShims
-package import OpenCoreGraphicsShims
+public import OpenCoreGraphicsShims
 
 // MARK: - AnchorGeometry
 
@@ -32,6 +32,49 @@ package struct AnchorGeometry {
 
     package var size: CGSize {
         _size.value
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+extension Anchor.Source where Value == CGRect {
+    /// An anchor for the entire view.
+    public static var bounds: Self { .init(anchor: RectAnchor.bounds) }
+
+    /// An anchor for a rectangle in the view's local coordinates.
+    public static func rect(_ rect: CGRect) -> Self {
+        .init(anchor: RectAnchor.rect(rect))
+    }
+
+    package func localRect(in size: CGSize) -> CGRect {
+        let bounds = CGRect(origin: .zero, size: size)
+        return (box as? AnchorBox<RectAnchor>)?.value.localRect(in: size) ?? bounds
+    }
+}
+
+private enum RectAnchor: AnchorProtocol {
+    case bounds
+    case rect(CGRect)
+
+    static var defaultAnchor: CGRect { .zero }
+
+    func localRect(in size: CGSize) -> CGRect {
+        switch self {
+        case .bounds: CGRect(origin: .zero, size: size)
+        case let .rect(rect): rect
+        }
+    }
+
+    func prepare(geometry: AnchorGeometry) -> CGRect {
+        var rect = localRect(in: geometry.size)
+        rect.convert(to: .global, transform: geometry.transform)
+        return rect
+    }
+
+    static func hashValue(_ value: CGRect, into hasher: inout Hasher) {
+        hasher.combine(value.origin.x)
+        hasher.combine(value.origin.y)
+        hasher.combine(value.size.width)
+        hasher.combine(value.size.height)
     }
 }
 
