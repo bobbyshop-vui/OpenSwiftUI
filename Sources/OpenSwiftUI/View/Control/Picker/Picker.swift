@@ -4,7 +4,7 @@ public import OpenSwiftUICore
 
 /// A control that selects one value from a collection of tagged options.
 @available(OpenSwiftUI_v1_0, *)
-public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View {
+public struct Picker<Label: View, SelectionValue: Hashable, Content: View> {
     private let selection: Binding<SelectionValue>
     private let content: Content
     private let label: Label
@@ -18,7 +18,10 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         self.content = content()
         self.label = label()
     }
+}
 
+@available(OpenSwiftUI_v1_0, *)
+extension Picker: View {
     public var body: some View {
         _VariadicView.Tree(PickerOptions(selection: selection, label: label)) {
             content
@@ -57,7 +60,7 @@ private struct PickerOptions<Label: View, Selection: Hashable>: _VariadicView.Un
 }
 
 @available(OpenSwiftUI_v1_0, *)
-private struct ResolvedPicker<Label: View, Selection: Hashable>: View {
+private struct ResolvedPicker<Label: View, Selection: Hashable> {
     @Environment(\.pickerStyle) private var style
     var selection: Binding<Selection>
     var label: Label
@@ -68,7 +71,10 @@ private struct ResolvedPicker<Label: View, Selection: Hashable>: View {
         self.label = label
         self.children = children
     }
+}
 
+@available(OpenSwiftUI_v1_0, *)
+extension ResolvedPicker: View {
     var body: some View {
         style.makePicker(selection: selection, label: AnyView(label), children: children)
     }

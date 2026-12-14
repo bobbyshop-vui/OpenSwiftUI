@@ -23,9 +23,12 @@ public struct _PickerValue<Style: PickerStyle, SelectionValue: Hashable> {
 }
 
 @available(OpenSwiftUI_v1_0, *)
-private struct StyledPicker<Style: PickerStyle, Selection: Hashable>: PrimitiveView {
+private struct StyledPicker<Style: PickerStyle, Selection: Hashable> {
     var value: _PickerValue<Style, Selection>
+}
 
+@available(OpenSwiftUI_v1_0, *)
+extension StyledPicker: PrimitiveView {
     nonisolated static func _makeView(view: _GraphValue<Self>, inputs: _ViewInputs) -> _ViewOutputs {
         Style._makeView(value: view[\.value], inputs: inputs)
     }
@@ -96,7 +99,7 @@ extension _PickerValue where Style == MenuPickerStyle {
 }
 
 @available(OpenSwiftUI_v1_0, *)
-private struct MenuPicker<Selection: Hashable>: View {
+private struct MenuPicker<Selection: Hashable> {
     @State private var isPresented = false
     @Environment(\.isEnabled) private var isEnabled
     var selection: Binding<Selection>
@@ -125,7 +128,10 @@ private struct MenuPicker<Selection: Hashable>: View {
             }
         }
     }
+}
 
+@available(OpenSwiftUI_v1_0, *)
+extension MenuPicker: View {
     var body: some View {
         let options = options
         Button {
