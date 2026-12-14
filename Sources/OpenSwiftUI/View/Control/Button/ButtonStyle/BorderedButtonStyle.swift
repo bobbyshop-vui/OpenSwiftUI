@@ -1,5 +1,6 @@
 // Copyright (C) 2026 Lubos Dolezel
 
+import Foundation
 public import OpenSwiftUICore
 
 @available(OpenSwiftUI_v3_0, *)
