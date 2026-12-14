@@ -62,6 +62,8 @@ extension View {
 @available(tvOS, unavailable)
 @available(watchOS, unavailable)
 private struct TextSelectionModifier<Selection: TextSelectability>: PrimitiveViewModifier, ViewInputsModifier {
+    nonisolated init() {}
+
     nonisolated static func _makeViewInputs(
         modifier _: _GraphValue<Self>,
         inputs: inout _ViewInputs
@@ -76,6 +78,10 @@ private struct TextSelectionModifier<Selection: TextSelectability>: PrimitiveVie
 @available(OpenSwiftUI_v3_0, *)
 private struct AppKitSelectableText: NSViewRepresentable, SelectableTextProvider {
     let text: ResolvedStyledText
+
+    nonisolated init(text: ResolvedStyledText) {
+        self.text = text
+    }
 
     nonisolated static func makeView(
         text: Attribute<ResolvedStyledText>,
@@ -92,7 +98,8 @@ private struct AppKitSelectableText: NSViewRepresentable, SelectableTextProvider
     }
 
     func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField(wrappingLabelWithString: "")
+        let field = NSTextField(labelWithString: "")
+        (field.cell as? NSTextFieldCell)?.wraps = true
         field.isSelectable = true
         return field
     }
@@ -106,8 +113,13 @@ private struct AppKitSelectableText: NSViewRepresentable, SelectableTextProvider
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
-        let bounds = CGRect(x: 0, y: 0, width: proposal.width ?? 100_000, height: proposal.height ?? 100_000)
-        return nsView.cell?.cellSize(forBounds: bounds)
+        guard let cell = nsView.cell as? NSTextFieldCell else {
+            return nil
+        }
+        let naturalSize = cell.cellSize
+        let width = proposal.width ?? naturalSize.width
+        let bounds = CGRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)
+        return cell.cellSize(forBounds: bounds)
     }
 }
 #endif
