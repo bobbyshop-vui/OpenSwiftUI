@@ -233,7 +233,7 @@ extension View {
 }
 
 @available(OpenSwiftUI_v1_0, *)
-extension ModifiedContent where Content: View, Modifier == AccessibilityAttachmentModifier {
+extension ModifiedContent where Modifier == AccessibilityAttachmentModifier {
     nonisolated public func accessibilityAddTraits(_ traits: AccessibilityTraits) -> Self {
         Self(content: content, modifier: modifier.changingTraits(adding: traits, removing: []))
     }
