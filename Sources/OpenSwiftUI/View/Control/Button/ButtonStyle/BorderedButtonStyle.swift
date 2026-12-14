@@ -8,7 +8,7 @@ public struct BorderedButtonStyle: PrimitiveButtonStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
-        BorderedButtonSurface(label: configuration.label, action: configuration.trigger, prominent: false)
+        BorderedButtonSurface(label: configuration.label, role: configuration.role, action: configuration.trigger, prominent: false)
     }
 }
 
@@ -31,6 +31,7 @@ extension EnvironmentValues {
 @available(OpenSwiftUI_v3_0, *)
 struct BorderedButtonSurface<Label: View>: View {
     let label: Label
+    let role: ButtonRole?
     let action: () -> Void
     let prominent: Bool
 
@@ -39,10 +40,11 @@ struct BorderedButtonSurface<Label: View>: View {
 
     var body: some View {
         let platter = Platter(borderShape: borderShape)
+        let accent = role == .destructive ? Color.red : Color.accentColor
         styledLabel
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(platter.fill(prominent ? Color.accentColor : Color.primary.opacity(0.12)))
+            .background(platter.fill(prominent ? accent : Color.primary.opacity(0.12)))
             .opacity(isEnabled ? 1 : 0.5)
             .onTapGesture {
                 if isEnabled { action() }
@@ -57,6 +59,8 @@ struct BorderedButtonSurface<Label: View>: View {
             } else {
                 label.foregroundColor(.white)
             }
+        } else if role == .destructive {
+            label.foregroundColor(.red)
         } else {
             label
         }

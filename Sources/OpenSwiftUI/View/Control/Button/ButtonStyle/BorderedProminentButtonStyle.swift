@@ -5,7 +5,7 @@ public struct BorderedProminentButtonStyle: PrimitiveButtonStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
-        BorderedButtonSurface(label: configuration.label, action: configuration.trigger, prominent: true)
+        BorderedButtonSurface(label: configuration.label, role: configuration.role, action: configuration.trigger, prominent: true)
     }
 }
 
