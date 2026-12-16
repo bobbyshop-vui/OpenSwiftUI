@@ -203,6 +203,8 @@ package struct _ShapeStyle_RenderedShape {
             } else {
                 render(paint: paint)
             }
+        case let .backgroundMaterial(material) where material.id == .systemBars:
+            render(barMaterial: material)
         default:
             _openSwiftUIUnimplementedFailure()
         }
@@ -214,6 +216,25 @@ package struct _ShapeStyle_RenderedShape {
             addEffect(.filter(.shadow(shadow)))
         }
         _openSwiftUIUnimplementedWarning()
+    }
+
+    private mutating func render(barMaterial material: Material.ResolvedMaterial) {
+        let background = material.barBackground
+        #if canImport(QuartzCore)
+        if !material.flags.contains(.reduceTransparency),
+           !material.flags.contains(.noBlur),
+           case let .path(path, _) = shape,
+           let rect = path.rect() {
+            let tint = background.multiplyingOpacity(by: material.colorScheme == .dark ? 0.55 : 0.28)
+            let effect = BackdropEffect(color: tint, filters: [.blur(BlurStyle(radius: 18))])
+            item.value = .content(DisplayList.Content(.backdrop(effect), seed: contentSeed))
+            item.frame.origin.x += rect.origin.x
+            item.frame.origin.y += rect.origin.y
+            item.frame.size = rect.size
+            return
+        }
+        #endif
+        render(color: background)
     }
 
     private mutating func render(color: Color.Resolved) {
