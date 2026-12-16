@@ -365,7 +365,7 @@ private struct ResolvedToggleStyleBody: View /*ConditionallyArchivableView*/ {
     let configuration: ToggleStyleConfiguration
 
     var body: some View {
-        Toggle(isOn: configuration.$isOn) {
+        Toggle(toggleState: configuration.stateBinding) {
             configuration.label
         }
     }
