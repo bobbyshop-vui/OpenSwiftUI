@@ -176,7 +176,22 @@ package enum SystemColorType: ColorProvider {
     case primaryFill, secondaryFill, tertiaryFill, quaternaryFill
     
     package func resolve(in environment: EnvironmentValues) -> Color.Resolved {
-        environment.systemColorDefinition.base.value(for: self, environment: environment)
+        if #available(OpenSwiftUI_v5_0, *), environment.backgroundProminence == .increased,
+           let opacity = increasedBackgroundForegroundOpacity {
+            return Color.Resolved(linearRed: 1, linearGreen: 1, linearBlue: 1, opacity: opacity)
+        }
+        return environment.systemColorDefinition.base.value(for: self, environment: environment)
+    }
+
+    private var increasedBackgroundForegroundOpacity: Float? {
+        switch self {
+        case .primary: 1
+        case .secondary: 0.70
+        case .tertiary: 0.35
+        case .quaternary: 0.20
+        case .quinary: 0.10
+        default: nil
+        }
     }
     
     package func apply(color: Color, to shape: inout _ShapeStyle_Shape) {

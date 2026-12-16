@@ -39,15 +39,27 @@ struct BorderedButtonSurface<Label: View>: View {
 
     var body: some View {
         let platter = Platter(borderShape: borderShape)
-        label
+        styledLabel
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .foregroundColor(prominent ? .white : nil)
             .background(platter.fill(prominent ? Color.accentColor : Color.primary.opacity(0.12)))
             .opacity(isEnabled ? 1 : 0.5)
             .onTapGesture {
                 if isEnabled { action() }
             }
+    }
+
+    @ViewBuilder
+    private var styledLabel: some View {
+        if prominent {
+            if #available(OpenSwiftUI_v5_0, *) {
+                label.environment(\.backgroundProminence, .increased)
+            } else {
+                label.foregroundColor(.white)
+            }
+        } else {
+            label
+        }
     }
 
     private struct Platter: Shape {
