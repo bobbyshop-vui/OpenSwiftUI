@@ -18,6 +18,16 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View> {
         self.content = content()
         self.label = label()
     }
+
+    /// Creates a picker from a custom label value and its options.
+    @available(*, deprecated, message: "Use init(selection:content:label:) instead.")
+    nonisolated public init(
+        selection: Binding<SelectionValue>,
+        label: Label,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(selection: selection, content: content) { label }
+    }
 }
 
 @available(OpenSwiftUI_v1_0, *)
