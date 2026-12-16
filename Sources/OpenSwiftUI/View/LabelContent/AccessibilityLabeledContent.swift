@@ -134,32 +134,61 @@ struct AccessibilityChildBehavior {
     var modifier: AnyAccessibilityViewModifier
 }
 
-// FIXME
-public struct AccessibilityAttachmentModifier: PrimitiveViewModifier {
+public struct AccessibilityAttachmentModifier: PrimitiveViewModifier, MultiViewModifier {
     var storage: MutableBox<AccessibilityAttachment>
 
     let behavior: AccessibilityChildBehavior?
 
     nonisolated public static func _makeView(
-        modifier _: _GraphValue<Self>,
+        modifier: _GraphValue<Self>,
         inputs: _ViewInputs,
         body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
     ) -> _ViewOutputs {
-        body(_Graph(), inputs)
+        var outputs = body(_Graph(), inputs)
+        let child = OptionalAttribute(outputs.preferences[AccessibilityAttachment.Key.self])
+        outputs.preferences.makePreferenceWriter(
+            inputs: inputs.preferences,
+            key: AccessibilityAttachment.Key.self,
+            value: Attribute(AttachmentPreference(modifier: modifier.value, child: child))
+        )
+        return outputs
     }
 
     nonisolated public static func _makeViewList(
-        modifier _: _GraphValue<Self>,
+        modifier: _GraphValue<Self>,
         inputs: _ViewListInputs,
         body: @escaping (_Graph, _ViewListInputs) -> _ViewListOutputs
     ) -> _ViewListOutputs {
-        body(_Graph(), inputs)
+        makeMultiViewList(modifier: modifier, inputs: inputs, body: body)
+    }
+
+    private struct AttachmentPreference: Rule {
+        @Attribute var modifier: AccessibilityAttachmentModifier
+        @OptionalAttribute var child: AccessibilityAttachment.Tree?
+
+        var value: AccessibilityAttachment.Tree {
+            var tree = AccessibilityAttachment.Tree.leaf(modifier.storage.value)
+            if let child {
+                AccessibilityAttachment.Key.reduce(value: &tree) { child }
+            }
+            return tree
+        }
+    }
+
+    fileprivate func changingTraits(adding added: AccessibilityTraits, removing removed: AccessibilityTraits) -> Self {
+        var attachment = storage.value
+        attachment.traits.formUnion(added)
+        attachment.traits.subtract(removed)
+        attachment.removedTraits.formUnion(removed)
+        attachment.removedTraits.subtract(added)
+        return Self(storage: MutableBox(attachment), behavior: behavior)
     }
 }
 
-// FIXME
-struct AccessibilityAttachment {
-    var isHidden = false
+package struct AccessibilityAttachment {
+    package var isHidden = false
+    package var traits: AccessibilityTraits = []
+    package var removedTraits: AccessibilityTraits = []
 }
 
 extension View {
@@ -176,17 +205,55 @@ extension View {
     }
 }
 
+@available(OpenSwiftUI_v1_0, *)
+extension View {
+    nonisolated public func accessibilityAddTraits(
+        _ traits: AccessibilityTraits
+    ) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        ModifiedContent(
+            content: self,
+            modifier: AccessibilityAttachmentModifier(
+                storage: MutableBox(AccessibilityAttachment(traits: traits)),
+                behavior: nil
+            )
+        )
+    }
+
+    nonisolated public func accessibilityRemoveTraits(
+        _ traits: AccessibilityTraits
+    ) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
+        ModifiedContent(
+            content: self,
+            modifier: AccessibilityAttachmentModifier(
+                storage: MutableBox(AccessibilityAttachment(removedTraits: traits)),
+                behavior: nil
+            )
+        )
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+extension ModifiedContent where Modifier == AccessibilityAttachmentModifier {
+    nonisolated public func accessibilityAddTraits(_ traits: AccessibilityTraits) -> Self {
+        Self(content: content, modifier: modifier.changingTraits(adding: traits, removing: []))
+    }
+
+    nonisolated public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> Self {
+        Self(content: content, modifier: modifier.changingTraits(adding: [], removing: traits))
+    }
+}
+
 extension AccessibilityAttachment {
-    enum Tree {
+    package enum Tree {
         case leaf(AccessibilityAttachment)
         case branch([Tree])
         case empty
     }
 
-    struct Key: HostPreferenceKey {
-        static let defaultValue: Tree = .empty
+    package struct Key: HostPreferenceKey {
+        package static let defaultValue: Tree = .empty
 
-        static func reduce(value: inout Tree, nextValue: () -> Tree) {
+        package static func reduce(value: inout Tree, nextValue: () -> Tree) {
             let nextValue = nextValue()
             switch (value, nextValue) {
             case (_, .empty):
