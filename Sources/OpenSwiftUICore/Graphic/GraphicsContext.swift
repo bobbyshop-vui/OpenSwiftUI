@@ -127,7 +127,15 @@ package enum PathDrawingStyle {
 public struct GraphicsContext {
     @usableFromInline
     final class Storage {
-        
+        #if canImport(CoreGraphics)
+        let cgContext: CGContext
+        var translation: CGSize
+
+        init(cgContext: CGContext, translation: CGSize = .zero) {
+            self.cgContext = cgContext
+            self.translation = translation
+        }
+        #endif
     }
     
     var storage: Storage
@@ -582,18 +590,42 @@ extension GraphicsContext {
         _openSwiftUIUnimplementedFailure()
     }
 
+    #if canImport(CoreGraphics)
+    /// Provides a Core Graphics context for drawing into the current destination.
+    public func withCGContext(content: (CGContext) throws -> Void) rethrows {
+        let context = storage.cgContext
+        let translation = storage.translation
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.translateBy(x: translation.width, y: translation.height)
+        try content(context)
+    }
+    #endif
+
     package mutating func translateBy(x: CGFloat, y: CGFloat) {
         guard x != 0 || y != 0 else { return }
+        #if canImport(CoreGraphics)
+        if !isKnownUniquelyReferenced(&storage) {
+            storage = Storage(cgContext: storage.cgContext, translation: storage.translation)
+        }
+        storage.translation.width += x
+        storage.translation.height += y
+        #else
         _openSwiftUIUnimplementedFailure()
+        #endif
     }
 
-    // FIXME
-    static func renderingTo(
+    package static func renderingTo(
         cgContext: CGContext,
         environment: EnvironmentValues,
         deviceScale: CGFloat?,
         content: (inout GraphicsContext) -> ()
     ) {
+        #if canImport(CoreGraphics)
+        var context = GraphicsContext(storage: Storage(cgContext: cgContext))
+        content(&context)
+        #else
         _openSwiftUIUnimplementedFailure()
+        #endif
     }
 }
