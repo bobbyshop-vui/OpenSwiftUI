@@ -1,0 +1,60 @@
+// Copyright (C) 2026 Lubos Dolezel
+
+import Foundation
+public import OpenSwiftUICore
+
+@available(OpenSwiftUI_v3_0, *)
+public struct BorderedButtonStyle: PrimitiveButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        BorderedButtonSurface(label: configuration.label, action: configuration.trigger, prominent: false)
+    }
+}
+
+@available(OpenSwiftUI_v3_0, *)
+extension PrimitiveButtonStyle where Self == BorderedButtonStyle {
+    public static var bordered: Self { .init() }
+}
+
+private struct BorderedButtonProminenceKey: EnvironmentKey {
+    static var defaultValue: Bool? { nil }
+}
+
+extension EnvironmentValues {
+    var borderedButtonProminence: Bool? {
+        get { self[BorderedButtonProminenceKey.self] }
+        set { self[BorderedButtonProminenceKey.self] = newValue }
+    }
+}
+
+@available(OpenSwiftUI_v3_0, *)
+struct BorderedButtonSurface<Label: View>: View {
+    let label: Label
+    let action: () -> Void
+    let prominent: Bool
+
+    @Environment(\._buttonBorderShape) private var borderShape
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        let platter = Platter(borderShape: borderShape)
+        label
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .foregroundColor(prominent ? .white : nil)
+            .background(platter.fill(prominent ? Color.accentColor : Color.primary.opacity(0.12)))
+            .opacity(isEnabled ? 1 : 0.5)
+            .onTapGesture {
+                if isEnabled { action() }
+            }
+    }
+
+    private struct Platter: Shape {
+        let borderShape: ButtonBorderShape
+
+        nonisolated func path(in rect: CGRect) -> Path {
+            borderShape.platterPath(in: rect, defaultRadius: 6)
+        }
+    }
+}
