@@ -271,6 +271,8 @@ public struct ToggleStyleConfiguration {
     @Binding
     private var toggleState: ToggleState
 
+    var stateBinding: Binding<ToggleState> { $toggleState }
+
     /// Whether the ``Toggle`` is currently in a mixed state.
     ///
     /// Use this property to determine whether the toggle style should render

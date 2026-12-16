@@ -64,7 +64,7 @@ public struct Toggle<Label>: View where Label: View {
                 label: .init(),
                 isOn: $toggleState.projecting(ToggleStateBool()),
                 toggleState: $toggleState,
-                isMixed: false,
+                isMixed: toggleState == .mixed,
                 effect: .binding // FIXME
             )
         ).viewAlias(ToggleStyleConfiguration.Label.self) {
