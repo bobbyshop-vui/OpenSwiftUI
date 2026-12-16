@@ -35,6 +35,46 @@ import COpenSwiftUI
 @available(watchOS, unavailable)
 @available(visionOS, unavailable)
 open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Content: View {
+    open override func accessibilityChildren() -> [Any]? {
+        let platformChildren = super.accessibilityChildren()
+        guard let window else { return platformChildren }
+        let tree = preferenceValue(AccessibilityAttachment.Key.self)
+        let elements = makeAccessibilityElements(in: tree, window: window, parent: self)
+        guard !elements.isEmpty else { return platformChildren }
+        return (platformChildren ?? []) + elements
+    }
+
+    private func makeAccessibilityElements(
+        in tree: AccessibilityAttachment.Tree,
+        window: NSWindow,
+        parent: AnyObject
+    ) -> [NSAccessibilityElement] {
+        switch tree {
+        case .empty:
+            return []
+        case let .branch(children):
+            return children.flatMap { makeAccessibilityElements(in: $0, window: window, parent: parent) }
+        case let .attachment(attachment, child):
+            guard !attachment.isHidden else { return [] }
+            guard let identifier = attachment.identifier, let frame = attachment.frame else {
+                return makeAccessibilityElements(in: child, window: window, parent: parent)
+            }
+            let element = NSAccessibilityElement()
+            #if OPENSWIFTUI_DARLING
+            element.setAccessibilityRole("AXGroup")
+            #else
+            element.setAccessibilityRole(.group)
+            #endif
+            element.setAccessibilityElement(true)
+            element.setAccessibilityIdentifier(identifier)
+            element.setAccessibilityParent(parent)
+            element.setAccessibilityFrame(window.convertToScreen(frame))
+            let children = makeAccessibilityElements(in: child, window: window, parent: element)
+            element.setAccessibilityChildren(children)
+            return [element]
+        }
+    }
+
     /// The options for how the hosting view creates and updates constraints
     /// based on the size of its OpenSwiftUI content.
     ///
