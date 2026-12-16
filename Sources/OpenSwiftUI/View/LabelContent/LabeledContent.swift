@@ -143,6 +143,10 @@ public struct LabeledContent<Label, Content> {
     var content: Content
 
     var accessibilityPresentation: AccessibilityLabeledContentPresentation?
+
+    #if os(macOS)
+    private var prefersSelectableValue = false
+    #endif
 }
 
 @available(*, unavailable)
@@ -177,8 +181,41 @@ extension LabeledContent: View where Label: View, Content: View {
         ).viewAlias(LabeledContentStyleConfiguration.Label.self) {
             label
         }.viewAlias(LabeledContentStyleConfiguration.Content.self) {
+            renderedValue
+        }
+    }
+
+    @ViewBuilder
+    private var renderedValue: some View {
+        #if os(macOS)
+        if prefersSelectableValue {
+            content.selectableTextByDefault()
+        } else {
             content
         }
+        #else
+        content
+        #endif
+    }
+}
+
+@available(OpenSwiftUI_v4_0, *)
+extension LabeledContent where Label == Text, Content == Text {
+    /// Creates a labeled informational view with a localized title and a string value.
+    nonisolated public init<S: StringProtocol>(_ titleKey: LocalizedStringKey, value: S) {
+        self.init { Text(value) } label: { Text(titleKey) }
+        #if os(macOS)
+        prefersSelectableValue = true
+        #endif
+    }
+
+    /// Creates a labeled informational view with a string title and value.
+    @_disfavoredOverload
+    nonisolated public init<S1: StringProtocol, S2: StringProtocol>(_ title: S1, value: S2) {
+        self.init { Text(value) } label: { Text(title) }
+        #if os(macOS)
+        prefersSelectableValue = true
+        #endif
     }
 }
 
@@ -202,21 +239,6 @@ extension LabeledContent: View where Label: View, Content: View {
 //
 //@available(OpenSwiftUI_v4_0, *)
 //extension LabeledContent where Label == Text, Content == Text {
-//    public init<S>(
-//        _ titleKey: LocalizedStringKey,
-//        value: S
-//    ) where S: StringProtocol {
-//        _openSwiftUIUnimplementedFailure()
-//    }
-//    
-//    @_disfavoredOverload
-//    public init<S1, S2>(
-//        _ title: S1,
-//        value: S2
-//    ) where S1: StringProtocol, S2: StringProtocol {
-//        _openSwiftUIUnimplementedFailure()
-//    }
-//    
 //    public init<F>(
 //        _ titleKey: LocalizedStringKey,
 //        value: F.FormatInput,

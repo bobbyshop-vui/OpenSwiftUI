@@ -69,12 +69,37 @@ private struct TextSelectionModifier<Selection: TextSelectability>: PrimitiveVie
         inputs: inout _ViewInputs
     ) {
         #if os(macOS)
+        inputs[ExplicitTextSelectionInput.self] = true
         inputs[SelectableTextProviderInput.self] = Selection.allowsSelection ? AppKitSelectableText.self : nil
         #endif
     }
 }
 
 #if os(macOS)
+private struct ExplicitTextSelectionInput: ViewInput {
+    static let defaultValue = false
+}
+
+@available(OpenSwiftUI_v3_0, *)
+extension View {
+    nonisolated func selectableTextByDefault() -> some View {
+        modifier(DefaultTextSelectionModifier())
+    }
+}
+
+@available(OpenSwiftUI_v3_0, *)
+private struct DefaultTextSelectionModifier: PrimitiveViewModifier, ViewInputsModifier {
+    nonisolated init() {}
+
+    nonisolated static func _makeViewInputs(
+        modifier _: _GraphValue<Self>, inputs: inout _ViewInputs
+    ) {
+        if !inputs[ExplicitTextSelectionInput.self] {
+            inputs[SelectableTextProviderInput.self] = AppKitSelectableText.self
+        }
+    }
+}
+
 @available(OpenSwiftUI_v3_0, *)
 private struct AppKitSelectableText: NSViewRepresentable, SelectableTextProvider {
     let text: ResolvedStyledText
