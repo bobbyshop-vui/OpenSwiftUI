@@ -15,6 +15,17 @@ import UIFoundation_Private
 package import CoreText
 #endif
 
+package protocol SelectableTextProvider {
+    nonisolated static func makeView(
+        text: Attribute<ResolvedStyledText>,
+        inputs: _ViewInputs
+    ) -> _ViewOutputs
+}
+
+package struct SelectableTextProviderInput: ViewInput {
+    package static let defaultValue: (any SelectableTextProvider.Type)? = nil
+}
+
 // MARK: - Text + View [WIP]
 
 @available(OpenSwiftUI_v1_0, *)
@@ -39,7 +50,6 @@ extension Text: UnaryView, PrimitiveView {
         inputs: _ViewInputs
     ) -> _ViewOutputs {
         var newInputs = inputs
-        let allowsSelection = false // TODO: TextAllowsSelection
         let options = inputs.base.options
         let textRenderer = inputs.textRenderer
         var features: ResolvedProperties.Features = inputs.archivedView.isArchived ? [] : .useTextSuffix
@@ -81,8 +91,8 @@ extension Text: UnaryView, PrimitiveView {
         }
         newInputs.base.options.formUnion(.doNotScrape)
         var outputs: _ViewOutputs
-        if allowsSelection {
-            _openSwiftUIUnimplementedFailure()
+        if let provider = inputs[SelectableTextProviderInput.self], textRenderer.attribute == nil {
+            outputs = provider.makeView(text: resolvedText, inputs: newInputs)
         } else {
             outputs = makeTextChildQuery(
                 newInputs.textAccessibilityProvider,
