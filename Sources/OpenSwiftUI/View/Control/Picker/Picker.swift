@@ -1,0 +1,81 @@
+// Copyright (C) 2026 Lubos Dolezel
+
+public import OpenSwiftUICore
+
+/// A control that selects one value from a collection of tagged options.
+@available(OpenSwiftUI_v1_0, *)
+public struct Picker<Label: View, SelectionValue: Hashable, Content: View> {
+    private let selection: Binding<SelectionValue>
+    private let content: Content
+    private let label: Label
+
+    nonisolated public init(
+        selection: Binding<SelectionValue>,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder label: () -> Label
+    ) {
+        self.selection = selection
+        self.content = content()
+        self.label = label()
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+extension Picker: View {
+    public var body: some View {
+        _VariadicView.Tree(PickerOptions(selection: selection, label: label)) {
+            content
+        }
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+extension Picker where Label == Text {
+    nonisolated public init(
+        _ titleKey: LocalizedStringKey,
+        selection: Binding<SelectionValue>,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(selection: selection, content: content) { Text(titleKey) }
+    }
+
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(
+        _ title: S,
+        selection: Binding<SelectionValue>,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(selection: selection, content: content) { Text(title) }
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+private struct PickerOptions<Label: View, Selection: Hashable>: _VariadicView.UnaryViewRoot {
+    var selection: Binding<Selection>
+    var label: Label
+
+    func body(children: _VariadicView.Children) -> some View {
+        ResolvedPicker(selection: selection, label: label, children: children)
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+private struct ResolvedPicker<Label: View, Selection: Hashable> {
+    @Environment(\.pickerStyle) private var style
+    var selection: Binding<Selection>
+    var label: Label
+    var children: _VariadicView.Children
+
+    nonisolated init(selection: Binding<Selection>, label: Label, children: _VariadicView.Children) {
+        self.selection = selection
+        self.label = label
+        self.children = children
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+extension ResolvedPicker: View {
+    var body: some View {
+        style.makePicker(selection: selection, label: AnyView(label), children: children)
+    }
+}
