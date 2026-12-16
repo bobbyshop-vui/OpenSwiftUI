@@ -129,16 +129,27 @@ public struct GraphicsContext {
     final class Storage {
         #if canImport(CoreGraphics)
         let cgContext: CGContext
+        let environment: EnvironmentValues
         var translation: CGSize
 
-        init(cgContext: CGContext, translation: CGSize = .zero) {
+        init(cgContext: CGContext, environment: EnvironmentValues, translation: CGSize = .zero) {
             self.cgContext = cgContext
+            self.environment = environment
             self.translation = translation
         }
         #endif
     }
     
     var storage: Storage
+
+    /// The opacity applied to drawing operations.
+    public var opacity: Double = 1
+
+    /// The compositing operation used by drawing operations.
+    public var blendMode: BlendMode = .normal
+
+    /// The local transformation applied to drawing operations.
+    public var transform: CGAffineTransform = .identity
     
     /// The ways that a graphics context combines new content with background
     /// content.
@@ -521,7 +532,14 @@ public struct GraphicsContext {
     }
 
     // FIXME
-    public struct Shading: Sendable {}
+    public struct Shading: Sendable {
+        fileprivate let color: Color
+
+        /// Creates a shading that paints a solid color.
+        public static func color(_ color: Color) -> Shading {
+            Shading(color: color)
+        }
+    }
 
     // FIXME
     package enum ResolvedShading: Sendable {
@@ -534,6 +552,56 @@ public struct GraphicsContext {
 }
 
 extension GraphicsContext {
+    #if canImport(CoreGraphics)
+    /// Fills a path with the given shading and fill rule.
+    public func fill(_ path: Path, with shading: Shading, style: FillStyle = FillStyle()) {
+        withCGContext { context in
+            let color = shading.color.provider.resolve(in: storage.environment).cgColor
+            #if OPENSWIFTUI_DARLING
+            CGContextSetShouldAntialias(context, style.isAntialiased)
+            CGContextSetFillColorWithColor(context, color)
+            CGContextBeginPath(context)
+            #else
+            context.setShouldAntialias(style.isAntialiased)
+            context.setFillColor(color)
+            context.beginPath()
+            #endif
+            context.addPath(path.cgPath)
+            context.fillPath(using: style.isEOFilled ? .evenOdd : .winding)
+        }
+    }
+
+    /// Strokes a path with the given shading and line width.
+    public func stroke(_ path: Path, with shading: Shading, lineWidth: CGFloat = 1) {
+        stroke(path, with: shading, style: StrokeStyle(lineWidth: lineWidth))
+    }
+
+    /// Strokes a path using the supplied line characteristics.
+    public func stroke(_ path: Path, with shading: Shading, style: StrokeStyle) {
+        withCGContext { context in
+            let color = shading.color.provider.resolve(in: storage.environment).cgColor
+            #if OPENSWIFTUI_DARLING
+            CGContextSetStrokeColorWithColor(context, color)
+            CGContextSetLineWidth(context, style.lineWidth)
+            CGContextSetLineCap(context, style.lineCap)
+            CGContextSetLineJoin(context, style.lineJoin)
+            CGContextSetMiterLimit(context, style.miterLimit)
+            CGContextBeginPath(context)
+            #else
+            context.setStrokeColor(color)
+            context.setLineWidth(style.lineWidth)
+            context.setLineCap(style.lineCap)
+            context.setLineJoin(style.lineJoin)
+            context.setMiterLimit(style.miterLimit)
+            context.beginPath()
+            #endif
+            context.setLineDash(phase: style.dashPhase, lengths: style.dash)
+            context.addPath(path.cgPath)
+            context.drawPath(using: .stroke)
+        }
+    }
+    #endif
+
     #if OPENSWIFTUI_SWIFTUI_RENDERER
     @_silgen_name("OpenSwiftUITestStub_GraphicsContextDrawImageInRectStyleShading")
     private func swiftUI_draw(
@@ -598,6 +666,21 @@ extension GraphicsContext {
         context.saveGState()
         defer { context.restoreGState() }
         context.translateBy(x: translation.width, y: translation.height)
+        context.concatenate(transform)
+        if opacity != 1 {
+            #if OPENSWIFTUI_DARLING
+            CGContextSetAlpha(context, CGFloat(opacity))
+            #else
+            context.setAlpha(CGFloat(opacity))
+            #endif
+        }
+        if blendMode != .normal, let mode = CGBlendMode(rawValue: blendMode.rawValue) {
+            #if OPENSWIFTUI_DARLING
+            CGContextSetBlendMode(context, mode)
+            #else
+            context.setBlendMode(mode)
+            #endif
+        }
         try content(context)
     }
     #endif
@@ -606,7 +689,9 @@ extension GraphicsContext {
         guard x != 0 || y != 0 else { return }
         #if canImport(CoreGraphics)
         if !isKnownUniquelyReferenced(&storage) {
-            storage = Storage(cgContext: storage.cgContext, translation: storage.translation)
+            storage = Storage(
+                cgContext: storage.cgContext, environment: storage.environment, translation: storage.translation
+            )
         }
         storage.translation.width += x
         storage.translation.height += y
@@ -622,7 +707,7 @@ extension GraphicsContext {
         content: (inout GraphicsContext) -> ()
     ) {
         #if canImport(CoreGraphics)
-        var context = GraphicsContext(storage: Storage(cgContext: cgContext))
+        var context = GraphicsContext(storage: Storage(cgContext: cgContext, environment: environment))
         content(&context)
         #else
         _openSwiftUIUnimplementedFailure()
