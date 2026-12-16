@@ -6,6 +6,7 @@
 //  Status: WIP
 //  ID: 274D264A38B51DC68ACC48A91353B7D0
 
+import OpenAttributeGraphShims
 @_spi(ForOpenSwiftUIOnly) public import OpenSwiftUICore
 
 @frozen
@@ -30,19 +31,24 @@ public struct FocusState<Value>: DynamicProperty where Value: Hashable {
             self
         }
         
-        var propertyID: ObjectIdentifier {
-            if let location = _binding.location as? FocusStoreLocation<Value> {
-                location.id
-            } else {
-                #if canImport(ObjectiveC)
-                ObjectIdentifier(PrivateType.self)
-                #else
-                ObjectIdentifier(unsafeBitCast(0, to: AnyObject.self))
-                #endif
+        func focusRequest(matching value: Value) -> FocusRequest? {
+            guard let location = _binding.location as? FocusStoreLocation<Value> else {
+                return nil
             }
+            return FocusRequest(
+                location: ObjectIdentifier(location),
+                value: AnyHashable(value),
+                requested: wrappedValue == value,
+                matches: { location.get() == value },
+                update: { focused in
+                    if focused {
+                        location.set(value, transaction: Transaction())
+                    } else if location.get() == value {
+                        location.set(location.resetValue, transaction: Transaction())
+                    }
+                }
+            )
         }
-
-        private enum PrivateType {}
     }
 
     var value: Value
@@ -73,7 +79,9 @@ public struct FocusState<Value>: DynamicProperty where Value: Hashable {
     }
     
     public static func _makeProperty<V>(in buffer: inout _DynamicPropertyBuffer, container: _GraphValue<V>, fieldOffset: Int, inputs: inout _GraphInputs) {
-        // TODO
+        let signal = Attribute(value: ())
+        buffer.append(FocusStatePropertyBox<Value>(signal: WeakAttribute(signal)), fieldOffset: fieldOffset)
+        addTreeValue(signal, as: Value.self, at: fieldOffset, in: V.self, flags: .stateSignal)
     }
     
     public init() where Value == Bool {
@@ -100,5 +108,33 @@ public struct FocusState<Value>: DynamicProperty where Value: Hashable {
         } else {
             return location.get()
         }
+    }
+}
+
+private struct FocusStatePropertyBox<Value: Hashable>: DynamicPropertyBox {
+    let signal: WeakAttribute<Void>
+    var location: FocusStoreLocation<Value>?
+
+    func destroy() {
+        location?.storage.invalidate()
+    }
+
+    mutating func reset() {
+        location?.storage.invalidate()
+        location = nil
+    }
+
+    mutating func update(property: inout FocusState<Value>, phase: _GraphInputs.Phase) -> Bool {
+        let oldLocation = location
+        let location = oldLocation ?? FocusStoreLocation(
+            resetValue: property.resetValue,
+            host: .currentHost,
+            signal: signal
+        )
+        self.location = location
+        let changed = signal.changedValue()?.changed ?? false
+        property.value = location.storage.updateValue
+        property.location = location
+        return oldLocation == nil || (changed && location.wasRead)
     }
 }
