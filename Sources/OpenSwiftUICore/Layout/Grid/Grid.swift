@@ -10,7 +10,7 @@ import OpenAttributeGraphShims
 /// A container that places views in rows and shared columns.
 @available(OpenSwiftUI_v4_0, *)
 @frozen
-public struct Grid<Content>: View, UnaryView, PrimitiveView where Content: View {
+public nonisolated struct Grid<Content>: View, UnaryView, PrimitiveView where Content: View {
     @usableFromInline
     var _tree: _VariadicView.Tree<GridLayout, Content>
 
@@ -32,7 +32,7 @@ public struct Grid<Content>: View, UnaryView, PrimitiveView where Content: View 
 /// A group whose children occupy successive cells in a grid row.
 @available(OpenSwiftUI_v4_0, *)
 @frozen
-public struct GridRow<Content>: View, MultiView, PrimitiveView where Content: View {
+public nonisolated struct GridRow<Content>: View, MultiView, PrimitiveView where Content: View {
     @usableFromInline
     var alignment: VerticalAlignment?
 
