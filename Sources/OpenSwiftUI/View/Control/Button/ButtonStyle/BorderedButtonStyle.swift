@@ -37,13 +37,15 @@ struct BorderedButtonSurface<Label: View>: View {
 
     @Environment(\._buttonBorderShape) private var borderShape
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.groupedButtonMetrics) private var groupMetrics
 
     var body: some View {
         let platter = Platter(borderShape: borderShape)
         let accent = role == .destructive ? Color.red : Color.accentColor
         styledLabel
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.horizontal, groupMetrics?.horizontalInset ?? 8)
+            .padding(.vertical, groupMetrics == nil ? 4 : 0)
+            .frame(height: groupMetrics?.height)
             .background(platter.fill(prominent ? accent : Color.primary.opacity(0.12)))
             .opacity(isEnabled ? 1 : 0.5)
             .onTapGesture {
