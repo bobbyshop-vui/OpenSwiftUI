@@ -100,7 +100,7 @@ private struct GroupedButtonAction: NSViewRepresentable {
     var action: () -> Void
 
     func makeNSView(context: Context) -> NSButton {
-        let button = NSButton(frame: .zero)
+        let button = ActionButton(frame: .zero)
         button.setButtonType(.momentaryPushIn)
         button.title = ""
         // SwiftUI continues to draw the label and bezel. AppKit handles pointer and keyboard activation.
@@ -127,6 +127,14 @@ private struct GroupedButtonAction: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator {
         Coordinator(action: action)
+    }
+
+    private final class ActionButton: NSButton {
+        override func sendAction(_ action: Selector?, to target: Any?) -> Bool {
+            // A dismantled overlay must not route its action into the responder chain.
+            guard isEnabled, let target else { return false }
+            return super.sendAction(action, to: target)
+        }
     }
 
     final class Coordinator: PlatformViewCoordinator {
