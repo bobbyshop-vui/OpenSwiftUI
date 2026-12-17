@@ -536,7 +536,7 @@ extension AttributedString {
     package var isStyled: Bool {
         runs.contains { run in
             #if canImport(CoreText)
-            let hasAdaptiveImageGlyph = run.adaptiveImageGlyph != nil
+            let hasAdaptiveImageGlyph = run[AttributeScopes.OpenSwiftUIAttributes.AdaptiveImageGlyphAttribute.self] != nil
             #endif
             if run.font != nil {
                 return true

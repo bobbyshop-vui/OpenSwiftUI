@@ -54,6 +54,10 @@ struct MacSystemAccentValueProvider: SystemAccentValueProvider {
 
 struct OpenSwiftUIDefaultAccentColorProvider: DefaultAccentColorProvider {
     static func accentColor(in environment: EnvironmentValues) -> Color {
+        #if os(macOS) && canImport(AppKit) && !OPENSWIFTUI_LINK_COREUI
+        Color(provider: NSColor.controlAccentColor)
+        #else
         environment.systemAccentColor
+        #endif
     }
 }

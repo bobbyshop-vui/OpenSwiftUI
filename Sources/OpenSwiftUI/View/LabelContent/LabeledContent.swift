@@ -146,6 +146,10 @@ public struct LabeledContent<Label, Content> {
     var content: Content
 
     var accessibilityPresentation: AccessibilityLabeledContentPresentation?
+
+    #if os(macOS)
+    private var prefersSelectableValue = false
+    #endif
 }
 
 @available(*, unavailable)
@@ -180,8 +184,21 @@ extension LabeledContent: View where Label: View, Content: View {
         ).viewAlias(LabeledContentStyleConfiguration.Label.self) {
             label
         }.viewAlias(LabeledContentStyleConfiguration.Content.self) {
+            renderedValue
+        }
+    }
+
+    @ViewBuilder
+    private var renderedValue: some View {
+        #if os(macOS)
+        if prefersSelectableValue {
+            content.selectableTextByDefault()
+        } else {
             content
         }
+        #else
+        content
+        #endif
     }
 }
 
@@ -254,6 +271,9 @@ extension LabeledContent where Label == Text, Content == Text {
         self.init(titleKey) {
             Text(value)
         }
+        #if os(macOS)
+        prefersSelectableValue = true
+        #endif
     }
 
     /// Creates a labeled informational view.
@@ -279,6 +299,9 @@ extension LabeledContent where Label == Text, Content == Text {
         self.init(title) {
             Text(value)
         }
+        #if os(macOS)
+        prefersSelectableValue = true
+        #endif
     }
 
     /// Creates a labeled informational view from a formatted value.

@@ -1,0 +1,194 @@
+// Copyright (C) 2026 Lubos Dolezel
+
+#if os(macOS)
+public import OpenSwiftUICore
+import AppKit
+
+/// Displays content in a viewport that can scroll along the specified axes.
+@available(OpenSwiftUI_v1_0, *)
+public nonisolated struct ScrollView<Content: View>: View {
+    public var content: Content
+    public var axes: Axis.Set
+    public var showsIndicators: Bool
+
+    public init(
+        _ axes: Axis.Set = .vertical,
+        showsIndicators: Bool = true,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.content = content()
+        self.axes = axes
+        self.showsIndicators = showsIndicators
+    }
+
+    @MainActor
+    public var body: some View {
+        AppKitScrollView(content: content, axes: axes, showsIndicators: showsIndicators)
+    }
+}
+
+@available(*, unavailable)
+extension ScrollView: Sendable {}
+
+@available(OpenSwiftUI_v1_0, *)
+private struct AppKitScrollView<Content: View>: NSViewRepresentable {
+    var content: Content
+    var axes: Axis.Set
+    var showsIndicators: Bool
+
+    func makeNSView(context: Context) -> ScrollViewport<Content> {
+        let viewport = ScrollViewport(content: content)
+        configure(viewport, environment: context.environment)
+        return viewport
+    }
+
+    func updateNSView(_ viewport: ScrollViewport<Content>, context: Context) {
+        viewport.host.rootView = content
+        configure(viewport, environment: context.environment)
+    }
+
+    private func configure(_ viewport: ScrollViewport<Content>, environment: EnvironmentValues) {
+        viewport.host.environmentOverride = environment
+        viewport.axes = axes
+        viewport.hasHorizontalScroller = showsIndicators && axes.contains(.horizontal)
+        viewport.hasVerticalScroller = showsIndicators && axes.contains(.vertical)
+        viewport.allowsScrolling = environment.scrollInputEnabled
+        viewport.needsLayout = true
+    }
+
+    @available(OpenSwiftUI_v4_0, *)
+    func sizeThatFits(
+        _ proposal: ProposedViewSize,
+        nsView: ScrollViewport<Content>,
+        context: Context
+    ) -> CGSize? {
+        nsView.viewportSize(width: proposal.width, height: proposal.height)
+    }
+
+    func _overrideSizeThatFits(_ size: inout CGSize, in proposal: _ProposedSize, nsView: ScrollViewport<Content>) {
+        size = nsView.viewportSize(width: proposal.width, height: proposal.height)
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+private final class ScrollDocumentHost<Content: View>: NSHostingView<Content> {
+    weak var viewport: NSScrollView?
+
+    override func invalidateIntrinsicContentSize() {
+        super.invalidateIntrinsicContentSize()
+        viewport?.needsLayout = true
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+private final class ScrollViewport<Content: View>: NSScrollView {
+    let host: ScrollDocumentHost<Content>
+    var axes: Axis.Set = .vertical
+    private let clip = ScrollClipView(frame: .zero)
+    private let document = ScrollDocumentView(frame: .zero)
+
+    var allowsScrolling: Bool {
+        get { clip.allowsScrolling }
+        set {
+            clip.allowsScrolling = newValue
+            reflectScrolledClipView(clip)
+        }
+    }
+
+    init(content: Content) {
+        host = ScrollDocumentHost(rootView: content)
+        super.init(frame: .zero)
+        borderType = .noBorder
+        autohidesScrollers = true
+        contentView = clip
+        drawsBackground = false
+        document.addSubview(host)
+        #if OPENSWIFTUI_DARLING
+        // Cocotron's document getter and setter import as separate methods.
+        setDocument(document)
+        #else
+        documentView = document
+        #endif
+        host.viewport = self
+    }
+
+    required init?(coder: NSCoder) { return nil }
+
+    private func measure(width: CGFloat?, height: CGFloat?) -> CGSize {
+        host.sizeThatFits(_ProposedSize(
+            width: axes.contains(.horizontal) ? nil : width,
+            height: axes.contains(.vertical) ? nil : height
+        ))
+    }
+
+    func viewportSize(width: CGFloat?, height: CGFloat?) -> CGSize {
+        let proposedWidth = width.flatMap { $0.isFinite ? $0 : nil }
+        let proposedHeight = height.flatMap { $0.isFinite ? $0 : nil }
+        let measured = measure(width: proposedWidth, height: proposedHeight)
+        return CGSize(
+            width: proposedWidth ?? measured.width,
+            height: proposedHeight ?? measured.height
+        )
+    }
+
+    override func layout() {
+        super.layout()
+        let visible = clip.bounds.size
+        guard layoutDocument(in: visible) else { return }
+        // A newly visible legacy scroller takes space from the clip view.
+        tile()
+        let tiled = clip.bounds.size
+        if tiled != visible {
+            _ = layoutDocument(in: tiled)
+        }
+    }
+
+    private func layoutDocument(in visible: CGSize) -> Bool {
+        let measured = measure(width: visible.width, height: visible.height)
+        let contentSize = CGSize(
+            width: axes.contains(.horizontal) && measured.width.isFinite ? max(0, measured.width) : visible.width,
+            height: axes.contains(.vertical) && measured.height.isFinite ? max(0, measured.height) : visible.height
+        )
+        if host.frame.size != contentSize {
+            host.setFrameSize(contentSize)
+        }
+        let documentSize = CGSize(
+            width: max(visible.width, contentSize.width),
+            height: max(visible.height, contentSize.height)
+        )
+        guard document.frame.size != documentSize else { return false }
+        document.setFrameSize(documentSize)
+        reflectScrolledClipView(clip)
+        return true
+    }
+
+    override func reflectScrolledClipView(_ clipView: NSClipView) {
+        super.reflectScrolledClipView(clipView)
+        if !allowsScrolling {
+            horizontalScroller?.isEnabled = false
+            verticalScroller?.isEnabled = false
+        }
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        if allowsScrolling {
+            super.scrollWheel(with: event)
+        } else {
+            nextResponder?.scrollWheel(with: event)
+        }
+    }
+}
+
+private final class ScrollDocumentView: NSView {
+    override var isFlipped: Bool { true }
+}
+
+private final class ScrollClipView: NSClipView {
+    var allowsScrolling = true
+
+    override func scroll(to point: NSPoint) {
+        let target = allowsScrolling ? point : bounds.origin
+        super.scroll(to: target)
+    }
+}
+#endif
