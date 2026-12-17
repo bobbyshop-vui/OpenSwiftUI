@@ -43,6 +43,11 @@ public struct Toggle<Label>: View where Label: View {
         self.init(toggledOn: sources.lazy.map { $0[keyPath: isOn] }, label: label)
     }
 
+    init(toggleState: Binding<ToggleState>, @ViewBuilder label: () -> Label) {
+        self.label = label()
+        _toggleState = toggleState
+    }
+
     init<C>(
         toggledOn: C,
         @ViewBuilder label: () -> Label
@@ -64,7 +69,7 @@ public struct Toggle<Label>: View where Label: View {
                 label: .init(),
                 isOn: $toggleState.projecting(ToggleStateBool()),
                 toggleState: $toggleState,
-                isMixed: false,
+                isMixed: toggleState == .mixed,
                 effect: .binding // FIXME
             )
         ).viewAlias(ToggleStyleConfiguration.Label.self) {

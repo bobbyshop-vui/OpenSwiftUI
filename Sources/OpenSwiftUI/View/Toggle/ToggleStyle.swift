@@ -271,6 +271,8 @@ public struct ToggleStyleConfiguration {
     @Binding
     private var toggleState: ToggleState
 
+    var stateBinding: Binding<ToggleState> { $toggleState }
+
     /// Whether the ``Toggle`` is currently in a mixed state.
     ///
     /// Use this property to determine whether the toggle style should render
@@ -363,7 +365,7 @@ private struct ResolvedToggleStyleBody: View /*ConditionallyArchivableView*/ {
     let configuration: ToggleStyleConfiguration
 
     var body: some View {
-        Toggle(isOn: configuration.$isOn) {
+        Toggle(toggleState: configuration.stateBinding) {
             configuration.label
         }
     }
