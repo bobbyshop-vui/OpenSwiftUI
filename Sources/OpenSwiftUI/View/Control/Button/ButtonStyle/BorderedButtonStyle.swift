@@ -120,8 +120,9 @@ private struct GroupedButtonAction: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ button: NSButton, coordinator: Coordinator) {
+        button.isEnabled = false
         button.target = nil
-        button.action = nil
+        coordinator.action = nil
     }
 
     func makeCoordinator() -> Coordinator {
@@ -129,7 +130,7 @@ private struct GroupedButtonAction: NSViewRepresentable {
     }
 
     final class Coordinator: PlatformViewCoordinator {
-        var action: () -> Void
+        var action: (() -> Void)?
 
         init(action: @escaping () -> Void) {
             self.action = action
@@ -137,7 +138,9 @@ private struct GroupedButtonAction: NSViewRepresentable {
 
         @objc func activate(_ button: NSButton) {
             guard button.isEnabled else { return }
-            weakDispatchUpdate(action)
+            weakDispatchUpdate { [weak self] in
+                self?.action?()
+            }
         }
     }
 }
