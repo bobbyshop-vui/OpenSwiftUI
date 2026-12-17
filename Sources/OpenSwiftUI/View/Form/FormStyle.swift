@@ -76,7 +76,7 @@ extension View {
     nonisolated public func formInsets(_ edges: Edge.Set, _ amount: CGFloat) -> some View {
         transformEnvironment(\.formInsets) { insets in
             for edge in Edge.allCases where edges.contains(edge) {
-                insets[edge: edge] = amount
+                insets[edge] = amount
             }
         }
     }
