@@ -99,8 +99,8 @@ extension ListRows: View {
             return Color(NSColor.selectedContentBackgroundColor)
         }
         if alternatesRows == true {
-            let colors = NSColor.alternatingContentBackgroundColors
-            if !colors.isEmpty {
+            let palette: [NSColor]? = NSColor.alternatingContentBackgroundColors
+            if let colors = palette, !colors.isEmpty {
                 return Color(colors[index % colors.count])
             }
         }
