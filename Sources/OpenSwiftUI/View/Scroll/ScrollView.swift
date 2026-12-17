@@ -133,7 +133,17 @@ private final class ScrollViewport<Content: View>: NSScrollView {
 
     override func layout() {
         super.layout()
-        let visible = contentView.bounds.size
+        let visible = clip.bounds.size
+        guard layoutDocument(in: visible) else { return }
+        // A newly visible legacy scroller takes space from the clip view.
+        tile()
+        let tiled = clip.bounds.size
+        if tiled != visible {
+            _ = layoutDocument(in: tiled)
+        }
+    }
+
+    private func layoutDocument(in visible: CGSize) -> Bool {
         let measured = measure(width: visible.width, height: visible.height)
         let contentSize = CGSize(
             width: axes.contains(.horizontal) && measured.width.isFinite ? max(0, measured.width) : visible.width,
@@ -146,10 +156,10 @@ private final class ScrollViewport<Content: View>: NSScrollView {
             width: max(visible.width, contentSize.width),
             height: max(visible.height, contentSize.height)
         )
-        if document.frame.size != documentSize {
-            document.setFrameSize(documentSize)
-            reflectScrolledClipView(clip)
-        }
+        guard document.frame.size != documentSize else { return false }
+        document.setFrameSize(documentSize)
+        reflectScrolledClipView(clip)
+        return true
     }
 
     override func reflectScrolledClipView(_ clipView: NSClipView) {
