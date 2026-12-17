@@ -91,6 +91,175 @@ extension PickerStyle where Self == MenuPickerStyle {
     public static var menu: MenuPickerStyle { .init() }
 }
 
+/// A picker style that displays the choices as segments in a row.
+@available(OpenSwiftUI_v1_0, *)
+public struct SegmentedPickerStyle: PickerStyle {
+    public init() {}
+
+    public static func _makeView<SelectionValue: Hashable>(
+        value: _GraphValue<_PickerValue<Self, SelectionValue>>, inputs: _ViewInputs
+    ) -> _ViewOutputs {
+        ChoicePicker<SelectionValue>._makeView(view: value[\.segmented], inputs: inputs)
+    }
+
+    public static func _makeViewList<SelectionValue: Hashable>(
+        value: _GraphValue<_PickerValue<Self, SelectionValue>>, inputs: _ViewListInputs
+    ) -> _ViewListOutputs {
+        ChoicePicker<SelectionValue>._makeViewList(view: value[\.segmented], inputs: inputs)
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+extension PickerStyle where Self == SegmentedPickerStyle {
+    public static var segmented: SegmentedPickerStyle { .init() }
+}
+
+/// A picker style that displays the choices as mutually exclusive radio buttons.
+@available(OpenSwiftUI_v1_0, *)
+public struct RadioGroupPickerStyle: PickerStyle {
+    public init() {}
+
+    public static func _makeView<SelectionValue: Hashable>(
+        value: _GraphValue<_PickerValue<Self, SelectionValue>>, inputs: _ViewInputs
+    ) -> _ViewOutputs {
+        ChoicePicker<SelectionValue>._makeView(view: value[\.radioGroup], inputs: inputs)
+    }
+
+    public static func _makeViewList<SelectionValue: Hashable>(
+        value: _GraphValue<_PickerValue<Self, SelectionValue>>, inputs: _ViewListInputs
+    ) -> _ViewListOutputs {
+        ChoicePicker<SelectionValue>._makeViewList(view: value[\.radioGroup], inputs: inputs)
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+extension PickerStyle where Self == RadioGroupPickerStyle {
+    public static var radioGroup: RadioGroupPickerStyle { .init() }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+private struct PickerOption<Selection: Hashable>: Identifiable {
+    var id: AnyHashable { view.id }
+    var view: _VariadicView.Children.Element
+    var value: Selection
+}
+
+@available(OpenSwiftUI_v1_0, *)
+extension _VariadicView.Children {
+    fileprivate func pickerOptions<Selection: Hashable>(of _: Selection.Type) -> [PickerOption<Selection>] {
+        compactMap { child in
+            switch child[TagValueTraitKey<Selection>.self] {
+            case let .tagged(value):
+                PickerOption(view: child, value: value)
+            case .untagged:
+                child.id(as: Selection.self).map { PickerOption(view: child, value: $0) }
+            }
+        }
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+extension _PickerValue {
+    fileprivate var segmented: ChoicePicker<SelectionValue> {
+        ChoicePicker(selection: selection, label: label, children: children, presentation: .segmented)
+    }
+
+    fileprivate var radioGroup: ChoicePicker<SelectionValue> {
+        ChoicePicker(selection: selection, label: label, children: children, presentation: .radioGroup)
+    }
+}
+
+@available(OpenSwiftUI_v1_0, *)
+private struct ChoicePicker<Selection: Hashable>: View {
+    enum Presentation {
+        case segmented
+        case radioGroup
+    }
+
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.labelsVisibility) private var labelsVisibility
+    var selection: Binding<Selection>
+    var label: AnyView
+    var children: _VariadicView.Children
+    var presentation: Presentation
+
+    nonisolated init(
+        selection: Binding<Selection>, label: AnyView,
+        children: _VariadicView.Children, presentation: Presentation
+    ) {
+        self.selection = selection
+        self.label = label
+        self.children = children
+        self.presentation = presentation
+    }
+
+    var body: some View {
+        switch presentation {
+        case .segmented:
+            labeledChoices {
+                HStack(spacing: 0) {
+                    ForEach(children.pickerOptions(of: Selection.self)) { option in
+                        let selected = option.value == selection.wrappedValue
+                        optionButton(option, selected: selected) {
+                            option.view
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(selected ? Color.accentColor.opacity(0.26) : Color.clear)
+                        }
+                    }
+                }
+                .background(Color.primary.opacity(0.09))
+                .clipShape(RoundedRectangle(cornerRadius: 5))
+            }
+        case .radioGroup:
+            labeledChoices {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(children.pickerOptions(of: Selection.self)) { option in
+                        let selected = option.value == selection.wrappedValue
+                        optionButton(option, selected: selected) {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.6))
+                                    .frame(width: 14, height: 14)
+                                    .overlay {
+                                        if selected {
+                                            Circle().fill(Color.accentColor).frame(width: 8, height: 8)
+                                        }
+                                    }
+                                    .accessibilityHidden(true)
+                                option.view
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func labeledChoices<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if labelsVisibility != .hidden {
+                label
+            }
+            content()
+                .opacity(isEnabled ? 1 : 0.5)
+        }
+    }
+
+    private func optionButton<Content: View>(
+        _ option: PickerOption<Selection>, selected: Bool, @ViewBuilder label: () -> Content
+    ) -> some View {
+        Button {
+            if isEnabled {
+                selection.wrappedValue = option.value
+            }
+        } label: {
+            label().contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : [.isButton])
+    }
+}
+
 @available(OpenSwiftUI_v1_0, *)
 extension _PickerValue where Style == MenuPickerStyle {
     fileprivate var menu: MenuPicker<SelectionValue> {
@@ -111,29 +280,12 @@ private struct MenuPicker<Selection: Hashable> {
         self.label = label
         self.children = children
     }
-
-    private struct Option: Identifiable {
-        var id: AnyHashable { view.id }
-        var view: _VariadicView.Children.Element
-        var value: Selection
-    }
-
-    private var options: [Option] {
-        children.compactMap { child in
-            switch child[TagValueTraitKey<Selection>.self] {
-            case let .tagged(value):
-                Option(view: child, value: value)
-            case .untagged:
-                child.id(as: Selection.self).map { Option(view: child, value: $0) }
-            }
-        }
-    }
 }
 
 @available(OpenSwiftUI_v1_0, *)
 extension MenuPicker: View {
     var body: some View {
-        let options = options
+        let options = children.pickerOptions(of: Selection.self)
         Button {
             isPresented.toggle()
         } label: {
