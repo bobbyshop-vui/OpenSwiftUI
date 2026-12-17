@@ -2,6 +2,9 @@
 
 import Foundation
 public import OpenSwiftUICore
+#if os(macOS)
+import AppKit
+#endif
 
 @available(OpenSwiftUI_v3_0, *)
 public struct BorderedButtonStyle: PrimitiveButtonStyle {
@@ -37,18 +40,35 @@ struct BorderedButtonSurface<Label: View>: View {
 
     @Environment(\._buttonBorderShape) private var borderShape
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.groupedButtonMetrics) private var groupMetrics
 
     var body: some View {
+        #if os(macOS)
+        if groupMetrics != nil {
+            surface.overlay { GroupedButtonAction(action: action) }
+        } else {
+            tappableSurface
+        }
+        #else
+        tappableSurface
+        #endif
+    }
+
+    private var tappableSurface: some View {
+        surface.onTapGesture {
+            if isEnabled { action() }
+        }
+    }
+
+    private var surface: some View {
         let platter = Platter(borderShape: borderShape)
         let accent = role == .destructive ? Color.red : Color.accentColor
-        styledLabel
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+        return styledLabel
+            .padding(.horizontal, groupMetrics?.horizontalInset ?? 8)
+            .padding(.vertical, groupMetrics == nil ? 4 : 0)
+            .frame(height: groupMetrics?.height)
             .background(platter.fill(prominent ? accent : Color.primary.opacity(0.12)))
             .opacity(isEnabled ? 1 : 0.5)
-            .onTapGesture {
-                if isEnabled { action() }
-            }
     }
 
     @ViewBuilder
@@ -74,3 +94,62 @@ struct BorderedButtonSurface<Label: View>: View {
         }
     }
 }
+
+#if os(macOS)
+private struct GroupedButtonAction: NSViewRepresentable {
+    var action: () -> Void
+
+    func makeNSView(context: Context) -> NSButton {
+        let button = ActionButton(frame: .zero)
+        button.setButtonType(.momentaryPushIn)
+        button.title = ""
+        // SwiftUI continues to draw the label and bezel. AppKit handles pointer and keyboard activation.
+        button.isTransparent = true
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.activate(_:))
+        return button
+    }
+
+    func updateNSView(_ button: NSButton, context: Context) {
+        button.isEnabled = context.environment.isEnabled
+        context.coordinator.action = action
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSButton, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+    }
+
+    static func dismantleNSView(_ button: NSButton, coordinator: Coordinator) {
+        button.isEnabled = false
+        button.target = nil
+        coordinator.action = nil
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(action: action)
+    }
+
+    private final class ActionButton: NSButton {
+        override func sendAction(_ action: Selector?, to target: Any?) -> Bool {
+            // A dismantled overlay must not route its action into the responder chain.
+            guard isEnabled, let target else { return false }
+            return super.sendAction(action, to: target)
+        }
+    }
+
+    final class Coordinator: PlatformViewCoordinator {
+        var action: (() -> Void)?
+
+        init(action: @escaping () -> Void) {
+            self.action = action
+        }
+
+        @objc func activate(_ button: NSButton) {
+            guard button.isEnabled else { return }
+            weakDispatchUpdate { [weak self] in
+                self?.action?()
+            }
+        }
+    }
+}
+#endif
