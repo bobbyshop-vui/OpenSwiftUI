@@ -134,8 +134,9 @@ private struct LazyGridLayout: Layout {
                 minimums.append(max(0, length)); maximums.append(max(0, length))
             case let .flexible(minimum: low, maximum: high):
                 minimums.append(max(0, low)); maximums.append(max(max(0, low), high))
-            case let .adaptive(minimum: low, maximum: high):
-                minimums.append(max(0, low)); maximums.append(max(max(0, low), high))
+            case let .adaptive(minimum: low, maximum: _):
+                // The maximum limits one cell of the item, not the item: it takes what it is given and splits it into cells.
+                minimums.append(max(0, low)); maximums.append(.infinity)
             }
         }
         // Water-fill the space left over after the minimums and the gaps between the items.
