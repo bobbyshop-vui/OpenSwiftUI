@@ -106,6 +106,9 @@ package struct AppearanceEffect: StatefulRule, RemovableAttribute {
     var isVisible: Bool
     var resetSeed: UInt32
     var node: AnyOptionalAttribute
+    // Set by willRemove and cleared by didReinsert: while the view is removed (it stays in the graph for the duration of
+    // its removal transition) the effect does not appear again, even if an input of it is re-evaluated.
+    var isRemoved: Bool
 
     package init(modifier: Attribute<_AppearanceActionModifier>, phase: Attribute<ViewPhase>) {
         self._modifier = modifier
@@ -114,6 +117,7 @@ package struct AppearanceEffect: StatefulRule, RemovableAttribute {
         self.isVisible = false
         self.resetSeed = 0
         self.node = AnyOptionalAttribute()
+        self.isRemoved = false
     }
 
     mutating func appeared() {
@@ -146,6 +150,7 @@ package struct AppearanceEffect: StatefulRule, RemovableAttribute {
         if node.attribute == nil {
             node.attribute = .current
         }
+        guard !isRemoved else { return }
         let latestResetSeed = phase.resetSeed
         if resetSeed != latestResetSeed {
             resetSeed = latestResetSeed
@@ -161,12 +166,14 @@ package struct AppearanceEffect: StatefulRule, RemovableAttribute {
         guard appearancePointer.pointee.lastValue != nil else {
             return
         }
+        appearancePointer.pointee.isRemoved = true
         appearancePointer.pointee.disappeared()
     }
 
     package static func didReinsert(attribute: AnyAttribute) {
         let appearancePointer = UnsafeMutableRawPointer(mutating: attribute.info.body)
             .assumingMemoryBound(to: AppearanceEffect.self)
+        appearancePointer.pointee.isRemoved = false
         guard let nodeAttribute = appearancePointer.pointee.node.attribute else {
             return
         }
