@@ -11,7 +11,7 @@ package import OpenAttributeGraphShims
 /// a modifier for another kind alone leaves the view as it was.
 @available(OpenSwiftUI_v3_0, *)
 @frozen
-public struct _ContentShapeKindModifier<ContentShape>: ViewModifier, PrimitiveViewModifier where ContentShape: Shape {
+public struct _ContentShapeKindModifier<ContentShape>: ViewModifier, MultiViewModifier, PrimitiveViewModifier where ContentShape: Shape {
     public var shape: ContentShape
 
     public var eoFill: Bool
