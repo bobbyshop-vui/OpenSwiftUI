@@ -125,8 +125,8 @@ public final class ImageRenderer<Content: View>: ObservableObject {
         guard !pixelOverflow, pixelCount <= Int.max / bytesPerPixel,
               let colorSpace = CGColorSpace(name: space) else { return nil }
         let alpha = isOpaque ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast
-        let flags = alpha.rawValue | (bitsPerComponent == 16 ? UInt32(kCGBitmapFloatComponents) : 0)
-        return CGBitmapContextCreate(nil, width, height, bitsPerComponent, 0, colorSpace, flags)?.takeRetainedValue()
+        let flags = alpha.rawValue | (bitsPerComponent == 16 ? CGBitmapInfo.floatComponents.rawValue : 0)
+        return CGBitmapContextCreate(nil, width, height, bitsPerComponent, 0, colorSpace, CGBitmapInfo(rawValue: flags))?.takeRetainedValue()
     }
 }
 #endif
