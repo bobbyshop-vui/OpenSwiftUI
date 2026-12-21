@@ -122,7 +122,7 @@ extension CGImage {
             return _CGBitmapContextCreate(
                 pixelWidth, pixelHeight,
                 CGImage.sRGB,
-                UInt32(kCGBitmapByteOrder32Little) | CGImageAlphaInfo.premultipliedLast.rawValue
+                CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
             )
         }
     }
