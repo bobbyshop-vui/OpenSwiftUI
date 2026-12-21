@@ -126,9 +126,9 @@ private struct CanvasSurface: NSViewRepresentable {
             let bitsPerComponent = extended ? 16 : 8
             let alpha = CGImageAlphaInfo.premultipliedLast.rawValue
             #if OPENSWIFTUI_DARLING
-            let format = alpha | (extended ? UInt32(kCGBitmapFloatComponents) : 0)
+            let format = alpha | (extended ? CGBitmapInfo.floatComponents.rawValue : 0)
             let context = CGBitmapContextCreate(
-                nil, width, height, bitsPerComponent, 0, colorSpace, format
+                nil, width, height, bitsPerComponent, 0, colorSpace, CGBitmapInfo(rawValue: format)
             )?.takeRetainedValue()
             #else
             let format = alpha | (extended ? CGBitmapInfo.floatComponents.rawValue : 0)
