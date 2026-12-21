@@ -189,15 +189,30 @@ extension Material: ShapeStyle {
     @available(OpenSwiftUI_v3_0, *)
     public static let bar = Material(id: .systemBars)
 
-    package static let regular = Material(id: .regular)
+    /// A material that is somewhat translucent and blurs the content behind it.
+    @available(OpenSwiftUI_v3_0, *)
+    public static let regular = Material(id: .regular)
 
-    package static let thick = Material(id: .thick)
+    /// A material that is more opaque than `regular`.
+    @available(OpenSwiftUI_v3_0, *)
+    public static let thick = Material(id: .thick)
+
+    /// A material that is more translucent than `regular`.
+    @available(OpenSwiftUI_v3_0, *)
+    public static let thin = Material(id: .thin)
+
+    /// A mostly translucent material.
+    @available(OpenSwiftUI_v3_0, *)
+    public static let ultraThin = Material(id: .ultraThin)
+
+    /// A mostly opaque material.
+    @available(OpenSwiftUI_v3_0, *)
+    public static let ultraThick = Material(id: .ultraThick)
 
     @available(OpenSwiftUI_v3_0, *)
     public func _apply(to shape: inout _ShapeStyle_Shape) {
-        guard id == .systemBars else { return }
         let material = resolve(in: shape.environment, role: shape.role)
-        if case let .resolveStyle(name, levels) = shape.operation, !levels.isEmpty {
+        if id == .systemBars, case let .resolveStyle(name, levels) = shape.operation, !levels.isEmpty {
             shape.stylePack[name, levels.lowerBound] = .init(.backgroundMaterial(material))
         } else {
             Color(material.barBackground)._apply(to: &shape)
@@ -206,8 +221,18 @@ extension Material: ShapeStyle {
 }
 
 extension Material.ResolvedMaterial {
+    /// The color the material is drawn with. The blur of the content behind is not drawn: the thickness of a
+    /// material only sets how opaque this color is.
     var barBackground: Color.Resolved {
-        Color.Resolved(white: colorScheme == .dark ? 0.14 : 0.94)
+        let opacity: Float
+        switch id {
+        case .ultraThin: opacity = 0.35
+        case .thin: opacity = 0.55
+        case .regular: opacity = 0.75
+        case .thick: opacity = 0.9
+        default: opacity = 1
+        }
+        return Color.Resolved(white: colorScheme == .dark ? 0.14 : 0.94).multiplyingOpacity(by: opacity)
     }
 }
 
