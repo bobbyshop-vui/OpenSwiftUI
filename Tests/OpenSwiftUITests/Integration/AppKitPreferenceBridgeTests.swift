@@ -35,6 +35,7 @@ enum BridgeAnchorPresentation: CaseIterable {
     case sheet
     case alert
     case popover
+    case focusable
 }
 
 extension View {
@@ -47,6 +48,8 @@ extension View {
             alert(isPresented: .constant(false)) { Alert(title: Text("Title")) }
         case .popover:
             popover(isPresented: .constant(false)) { Color.red }
+        case .focusable:
+            focusable()
         }
     }
 }
@@ -274,7 +277,6 @@ struct AppKitPreferenceBridgeTests {
     @Test
     @available(macOS 11.0, *)
     func nestedAccessibilityElementsAreNotDuplicated() throws {
-        // Only a verbatim label reaches the element, and only an attachment accepts one.
         let label = "nested label"
         let fixture = Fixture(rootView: ScrollView {
             Color.red.frame(width: 20, height: 20).accessibilityIdentifier("nested")
