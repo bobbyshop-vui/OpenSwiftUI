@@ -135,7 +135,10 @@ private struct AppKitTextField: NSViewRepresentable {
         let placeholder = prompt?.resolveString(in: context.environment)
         if view.placeholderString != placeholder { view.placeholderString = placeholder }
         if view.stringValue != text { view.stringValue = text }
-        view.focus.configure(context.environment.focusRequest)
+        view.focus.configure(
+            context.environment.focusRequest,
+            exitAction: context.environment.isEnabled ? context.environment.appKitExitAction : nil
+        )
     }
 
     func _overrideSizeThatFits(_ size: inout CGSize, in proposal: _ProposedSize, nsView: FocusTextField) {
@@ -173,6 +176,12 @@ private struct AppKitTextField: NSViewRepresentable {
                 editor.isHorizontallyResizable = !wraps
                 let textContainer: NSTextContainer? = editor.textContainer
                 textContainer?.widthTracksTextView = wraps
+            }
+        }
+
+        override func doCommand(by selector: Selector) {
+            if !focus.handleExitCommand(selector) {
+                super.doCommand(by: selector)
             }
         }
 
