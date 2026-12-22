@@ -10,10 +10,10 @@ import OpenSwiftUI
 import Testing
 
 @MainActor
-@Suite(.disabled(if: attributeGraphVendor == .oag))
+@Suite(.serialized, .disabled(if: attributeGraphVendor == .oag))
 struct InteractiveDismissDisabledTests {
     @Test(arguments: [false, true])
-    func popoverBehaviorFollowsItsContent(disabled: Bool) throws {
+    func popoverBehaviorFollowsItsContent(disabled: Bool) async throws {
         _ = NSApplication.shared
         let frame = CGRect(x: 0, y: 0, width: 200, height: 160)
         let host = NSHostingView(rootView: Root(disabled: disabled))
@@ -23,10 +23,12 @@ struct InteractiveDismissDisabledTests {
         window.contentView = host
         defer { window.close() }
 
-        #expect(behavior(in: host, waitingFor: disabled) == expectedBehavior(disabled))
+        let initial = try await behavior(in: host, waitingFor: disabled)
+        #expect(initial == expectedBehavior(disabled))
         // The other value alone could be the initial one, so wait for the change too.
         host.rootView = Root(disabled: !disabled)
-        #expect(behavior(in: host, waitingFor: !disabled) == expectedBehavior(!disabled))
+        let changed = try await behavior(in: host, waitingFor: !disabled)
+        #expect(changed == expectedBehavior(!disabled))
         popover(in: host)?.close()
     }
 
@@ -48,11 +50,12 @@ struct InteractiveDismissDisabledTests {
         disabled ? .applicationDefined : .transient
     }
 
-    private func behavior(in host: NSView, waitingFor disabled: Bool) -> NSPopover.Behavior? {
+    // Suspends: the popover is presented from the main queue.
+    private func behavior(in host: NSView, waitingFor disabled: Bool) async throws -> NSPopover.Behavior? {
         let end = Date().addingTimeInterval(3)
         while popover(in: host)?.behavior != expectedBehavior(disabled) && Date() < end {
             host.layoutSubtreeIfNeeded()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+            try await Task.sleep(nanoseconds: 20_000_000)
         }
         return popover(in: host)?.behavior
     }
