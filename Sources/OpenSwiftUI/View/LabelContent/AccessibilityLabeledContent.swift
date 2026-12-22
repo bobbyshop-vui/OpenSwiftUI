@@ -126,14 +126,6 @@ struct ResolvedPresentation: Rule {
     }
 }
 
-// FIXME
-class AnyAccessibilityViewModifier {}
-
-// FIXME
-struct AccessibilityChildBehavior {
-    var modifier: AnyAccessibilityViewModifier
-}
-
 public struct AccessibilityAttachmentModifier: PrimitiveViewModifier, MultiViewModifier {
     var storage: MutableBox<AccessibilityAttachment>
 
@@ -179,6 +171,7 @@ public struct AccessibilityAttachmentModifier: PrimitiveViewModifier, MultiViewM
         var value: (inout AccessibilityAttachment.Tree) -> Void {
             var attachment = modifier.storage.value
             attachment.view = view
+            attachment.behavior = modifier.behavior
             attachment.label = attachment.label?.resolved(in: environment)
             attachment.hint = attachment.hint?.resolved(in: environment)
             attachment.value = attachment.value?.resolved(in: environment)
@@ -221,14 +214,19 @@ package struct AccessibilityAttachment {
     var label: Label?
     var hint: Label?
     var value: Label?
+    var behavior: AccessibilityChildBehavior?
     var frame: CGRect?
     /// The geometry attributes of the content, which tell apart the views of nested attachments.
     var view: [AnyAttribute] = []
     package var traits: AccessibilityTraits = []
     package var removedTraits: AccessibilityTraits = []
 
-    var needsElement: Bool {
+    var hasContent: Bool {
         identifier != nil || label != nil || hint != nil || value != nil
+    }
+
+    var needsElement: Bool {
+        hasContent || behavior != nil
     }
 }
 

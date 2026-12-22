@@ -33,6 +33,7 @@ extension AccessibilityAttachment.Tree {
             guard attachment.needsElement || attachment.isHidden else { return child }
             // Both identifiers stay reachable, so two of them keep two elements.
             guard case let .attachment(inner, grandchild) = child, inner.view == attachment.view,
+                  attachment.behavior == nil,
                   !inner.isHidden,
                   attachment.identifier == nil || inner.identifier == nil
             else {

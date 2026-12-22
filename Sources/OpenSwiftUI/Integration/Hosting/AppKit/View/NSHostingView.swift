@@ -59,6 +59,12 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
             guard let frame = attachment.frame, attachment.needsElement else {
                 return makeAccessibilityElements(in: child, window: window, parent: parent)
             }
+            var attachment = attachment
+            if attachment.behavior == .combine {
+                attachment = attachment.combined(with: child.combinableAttachments)
+                // Children that say nothing must not leave an empty group behind.
+                guard attachment.hasContent else { return [] }
+            }
             let element = NSAccessibilityElement()
             #if OPENSWIFTUI_DARLING
             element.setAccessibilityRole("AXGroup")
@@ -80,8 +86,10 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
             }
             element.setAccessibilityParent(parent)
             element.setAccessibilityFrame(window.convertToScreen(frame))
-            let children = makeAccessibilityElements(in: child, window: window, parent: element)
-            element.setAccessibilityChildren(children)
+            if attachment.behavior != .ignore, attachment.behavior != .combine {
+                let children = makeAccessibilityElements(in: child, window: window, parent: element)
+                element.setAccessibilityChildren(children)
+            }
             return [element]
         }
     }

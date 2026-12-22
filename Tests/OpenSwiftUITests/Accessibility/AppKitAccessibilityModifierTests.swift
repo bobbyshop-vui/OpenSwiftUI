@@ -83,6 +83,56 @@ struct AppKitAccessibilityModifierTests {
         #expect(accessibilityElements(box.accessibilityLabel("Box").accessibilityHidden(true)).isEmpty)
     }
 
+    private var pair: some View {
+        VStack {
+            box.accessibilityLabel("First")
+            box.accessibilityLabel("Second")
+        }
+    }
+
+    @Test
+    func containKeepsTheChildren() throws {
+        let element = try onlyElement(pair.accessibilityElement(children: .contain).accessibilityLabel("Pair"))
+        #expect(element.accessibilityLabel() == "Pair")
+        #expect(children(of: element).map { $0.accessibilityLabel() } == ["First", "Second"])
+    }
+
+    @Test
+    func combineMergesTheChildLabels() throws {
+        let element = try onlyElement(pair.accessibilityElement(children: .combine))
+        #expect(element.accessibilityLabel() == "First, Second")
+        #expect(children(of: element).isEmpty)
+    }
+
+    @Test
+    func combiningChildrenThatSayNothingMakesNoElement() {
+        let texts = VStack {
+            Text(verbatim: "One")
+            Text(verbatim: "Two")
+        }
+        #expect(accessibilityElements(texts.accessibilityElement(children: .combine)).isEmpty)
+    }
+
+    @Test
+    func combineStopsAtAnIgnoringChild() throws {
+        let element = try onlyElement(
+            VStack {
+                pair.accessibilityElement().accessibilityLabel("Inner")
+                box.accessibilityLabel("Other")
+            }
+            .accessibilityElement(children: .combine)
+        )
+        #expect(element.accessibilityLabel() == "Inner, Other")
+        #expect(children(of: element).isEmpty)
+    }
+
+    @Test
+    func ignoreDropsTheChildren() throws {
+        let element = try onlyElement(pair.accessibilityElement())
+        #expect(element.accessibilityLabel() == nil)
+        #expect(children(of: element).isEmpty)
+    }
+
     @Test
     func aHiddenChildDoesNotHideItsStack() throws {
         let element = try onlyElement(
@@ -105,6 +155,37 @@ struct AppKitAccessibilityModifierTests {
         )
         #expect(element.accessibilityIdentifier() == "outer")
         #expect(children(of: element).map { $0.accessibilityIdentifier() } == ["inner"])
+    }
+
+    @Test
+    func ignoreDropsAnEarlierLabel() throws {
+        let element = try onlyElement(box.accessibilityLabel("Play").accessibilityElement())
+        #expect(element.accessibilityLabel() == nil)
+        #expect(children(of: element).isEmpty)
+    }
+
+    @Test
+    func containKeepsTheOnlyChildOfAStack() throws {
+        let element = try onlyElement(
+            VStack {
+                box.accessibilityLabel("Only")
+            }
+            .accessibilityElement(children: .contain)
+        )
+        #expect(children(of: element).map { $0.accessibilityLabel() } == ["Only"])
+    }
+
+    @Test
+    func combineJoinsIdentifiers() throws {
+        let element = try onlyElement(
+            VStack {
+                box.accessibilityIdentifier("first")
+                box.accessibilityIdentifier("second")
+            }
+            .accessibilityElement(children: .combine)
+        )
+        #expect(element.accessibilityIdentifier() == "first-second")
+        #expect(children(of: element).isEmpty)
     }
 }
 #endif
