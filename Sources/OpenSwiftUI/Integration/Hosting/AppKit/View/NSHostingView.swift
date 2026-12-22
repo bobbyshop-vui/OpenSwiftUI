@@ -39,7 +39,7 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
         let platformChildren = super.accessibilityChildren()
         guard let window else { return platformChildren }
         let tree = preferenceValue(AccessibilityAttachment.Key.self)
-        let elements = makeAccessibilityElements(in: tree, window: window, parent: self)
+        let elements = makeAccessibilityElements(in: tree.merged(), window: window, parent: self)
         guard !elements.isEmpty else { return platformChildren }
         return (platformChildren ?? []) + elements
     }
@@ -56,7 +56,7 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
             return children.flatMap { makeAccessibilityElements(in: $0, window: window, parent: parent) }
         case let .attachment(attachment, child):
             guard !attachment.isHidden else { return [] }
-            guard let frame = attachment.frame, attachment.identifier != nil || attachment.label != nil else {
+            guard let frame = attachment.frame, attachment.needsElement else {
                 return makeAccessibilityElements(in: child, window: window, parent: parent)
             }
             let element = NSAccessibilityElement()
@@ -71,6 +71,12 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
             }
             if case let .verbatim(label) = attachment.label {
                 element.setAccessibilityLabel(label)
+            }
+            if case let .verbatim(hint) = attachment.hint {
+                element.setAccessibilityHelp(hint)
+            }
+            if case let .verbatim(value) = attachment.value {
+                element.setAccessibilityValue(value)
             }
             element.setAccessibilityParent(parent)
             element.setAccessibilityFrame(window.convertToScreen(frame))
