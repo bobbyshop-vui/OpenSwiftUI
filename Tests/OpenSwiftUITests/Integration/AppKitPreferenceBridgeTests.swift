@@ -25,6 +25,32 @@ private struct CountKey: PreferenceKey {
     }
 }
 
+private struct FirstNameKey: PreferenceKey {
+    static var defaultValue: String { "" }
+
+    static func reduce(value: inout String, nextValue: () -> String) {}
+}
+
+enum BridgeAnchorPresentation: CaseIterable {
+    case sheet
+    case alert
+    case popover
+}
+
+extension View {
+    @ViewBuilder
+    fileprivate func presenting(_ presentation: BridgeAnchorPresentation) -> some View {
+        switch presentation {
+        case .sheet:
+            sheet(isPresented: .constant(false)) { Color.red }
+        case .alert:
+            alert(isPresented: .constant(false)) { Alert(title: Text("Title")) }
+        case .popover:
+            popover(isPresented: .constant(false)) { Color.red }
+        }
+    }
+}
+
 private final class Recorder {
     var name = ""
     var count = 0
@@ -97,10 +123,10 @@ private func nestedHost(in view: NSView) -> NSView? {
 }
 
 @MainActor
-private func elementCount(_ identifier: String, in view: NSView) -> Int {
+private func elementCount(in view: NSView, where matches: (NSAccessibilityElement) -> Bool) -> Int {
     (view.accessibilityChildren() ?? [])
         .compactMap { $0 as? NSAccessibilityElement }
-        .filter { $0.accessibilityIdentifier() == identifier }
+        .filter(matches)
         .count
 }
 
@@ -248,17 +274,44 @@ struct AppKitPreferenceBridgeTests {
     @Test
     @available(macOS 11.0, *)
     func nestedAccessibilityElementsAreNotDuplicated() throws {
+        // Only a verbatim label reaches the element, and only an attachment accepts one.
+        let label = "nested label"
         let fixture = Fixture(rootView: ScrollView {
             Color.red.frame(width: 20, height: 20).accessibilityIdentifier("nested")
+            Color.blue.frame(width: 20, height: 20)
+                .accessibilityLabel("placeholder")
+                .accessibilityLabel(label)
         })
         defer { fixture.window.close() }
+        let identified = { (element: NSAccessibilityElement) in element.accessibilityIdentifier() == "nested" }
+        let labeled = { (element: NSAccessibilityElement) in element.accessibilityLabel() == label }
 
         fixture.settle {
-            nestedHost(in: fixture.host).map { elementCount("nested", in: $0) } == 1
+            nestedHost(in: fixture.host).map {
+                elementCount(in: $0, where: identified) == 1 && elementCount(in: $0, where: labeled) == 1
+            } == true
         }
         let nested = try #require(nestedHost(in: fixture.host))
-        #expect(elementCount("nested", in: nested) == 1)
-        #expect(elementCount("nested", in: fixture.host) == 0)
+        #expect(elementCount(in: nested, where: identified) == 1)
+        #expect(elementCount(in: nested, where: labeled) == 1)
+        #expect(elementCount(in: fixture.host, where: identified) == 0)
+        #expect(elementCount(in: fixture.host, where: labeled) == 0)
+    }
+
+    @Test(arguments: BridgeAnchorPresentation.allCases)
+    func presentationAnchorKeepsTheContentPreference(presentation: BridgeAnchorPresentation) {
+        final class Received {
+            var name = ""
+        }
+        let received = Received()
+        let fixture = Fixture(rootView: Color.red.frame(width: 20, height: 20)
+            .preference(key: FirstNameKey.self, value: "content")
+            .presenting(presentation)
+            .onPreferenceChange(FirstNameKey.self) { received.name = $0 })
+        defer { fixture.window.close() }
+
+        fixture.settle { received.name == "content" }
+        #expect(received.name == "content")
     }
 
     @Test

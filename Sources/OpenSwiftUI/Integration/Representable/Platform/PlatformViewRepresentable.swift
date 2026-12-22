@@ -144,6 +144,9 @@ extension PlatformViewRepresentable {
         bridgedInputs.implicitRootType = _VStackLayout.self
         bridgedInputs.dynamicStackOrientation = OptionalAttribute()
         bridgedInputs.resetMatchedGeometryScope()
+        // Last, so a representable can override the resets. One hosting nothing bridged
+        // must drop the keys, or its default values join the reduction.
+        Self.modifyBridgedViewInputs(&bridgedInputs)
         bridge.wrapOutputs(&outputs.preferences, inputs: bridgedInputs)
         // TODO
         return outputs
