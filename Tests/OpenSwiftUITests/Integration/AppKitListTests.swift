@@ -215,4 +215,89 @@ func alternatingBorderedRowsDiffer() throws {
         }
     }
 }
+
+/// A sidebar section: a 30 pt header at y 6, then two 20 pt red rows.
+@available(macOS 14.0, *)
+private struct SidebarSection: View {
+    @State var expanded: Bool
+    var collapsible = true
+    var headerHeight: CGFloat = 30
+
+    var body: some View {
+        List {
+            Section(isExpanded: $expanded) {
+                ForEach(0..<2, id: \.self) { _ in Color.red.frame(height: 20) }
+            } header: {
+                Color.clear.frame(height: 10)
+            }
+            .collapsible(collapsible)
+        }
+        .listStyle(.sidebar)
+        .environment(\.defaultMinListHeaderHeight, headerHeight)
+    }
+}
+
+@MainActor
+private func isDrawn(_ host: NSView, x: CGFloat, y: CGFloat) throws -> Bool {
+    try color(bitmap(of: host), x: x, y: y).alphaComponent > 0.9
+}
+
+/// Whether anything is drawn where the header's chevron goes.
+@MainActor
+private func hasChevron(_ host: NSView) throws -> Bool {
+    let image = try bitmap(of: host)
+    return try (108...124).contains { x in
+        try (13...29).contains { y in
+            try color(image, x: CGFloat(x), y: CGFloat(y)).alphaComponent > 0
+        }
+    }
+}
+
+@Test(.tags(.aigc))
+@MainActor
+@available(macOS 14.0, *)
+func collapsedSidebarSectionHidesItsRows() throws {
+    for expanded in [true, false] {
+        try withList(SidebarSection(expanded: expanded)) { _, host, _ in
+            #expect(try isDrawn(host, x: 70, y: 48) == expanded)
+            #expect(try hasChevron(host))
+        }
+    }
+}
+
+@Test(.tags(.aigc))
+@MainActor
+@available(macOS 14.0, *)
+func nonCollapsibleSectionKeepsItsRowsAndHasNoChevron() throws {
+    try withList(SidebarSection(expanded: false, collapsible: false)) { _, host, _ in
+        #expect(try isDrawn(host, x: 70, y: 48))
+        #expect(try !hasChevron(host))
+    }
+}
+
+@Test(.tags(.aigc))
+@MainActor
+@available(macOS 14.0, *)
+func headerHasTheMinimumHeaderHeight() throws {
+    try withList(SidebarSection(expanded: true, headerHeight: 50)) { _, host, _ in
+        #expect(try !isDrawn(host, x: 70, y: 48))
+        #expect(try isDrawn(host, x: 70, y: 68))
+    }
+}
+
+@Test(.disabled(if: attributeGraphVendor == .oag), .tags(.aigc))
+@MainActor
+@available(macOS 14.0, *)
+func chevronClickTogglesTheSection() throws {
+    try Semantics.v6.test {
+        try withList(SidebarSection(expanded: true)) { window, host, viewport in
+            for expanded in [false, true] {
+                try click(CGPoint(x: 116, y: 21), in: viewport, window: window)
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+                host.layoutSubtreeIfNeeded()
+                #expect(try isDrawn(host, x: 70, y: 48) == expanded)
+            }
+        }
+    }
+}
 #endif
