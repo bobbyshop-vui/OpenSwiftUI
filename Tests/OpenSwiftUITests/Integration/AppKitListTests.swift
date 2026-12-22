@@ -133,4 +133,41 @@ func listWithoutSelectionRendersItsRows() throws {
         #expect(try color(image, x: 70, y: 105).alphaComponent == 0)
     }
 }
+
+@MainActor
+private func threeRows() -> some View {
+    ForEach(0..<3, id: \.self) { _ in Color.clear.frame(height: 30) }
+}
+
+@Test
+@MainActor
+@available(macOS 12.0, *)
+func borderedListDrawsABorderAndPlainDoesNot() throws {
+    let plain = List { threeRows() }.listStyle(.plain)
+    try withList(plain) { _, host, viewport in
+        #expect(viewport.convert(viewport.bounds, to: host).size == listSize)
+        #expect(try color(bitmap(of: host), x: 0, y: 105).alphaComponent == 0)
+    }
+    let bordered = List { threeRows() }.listStyle(.bordered)
+    try withList(bordered) { _, host, viewport in
+        #expect(viewport.convert(viewport.bounds, to: host).size == CGSize(width: 138, height: 108))
+        #expect(try color(bitmap(of: host), x: 0, y: 105).alphaComponent > 0)
+    }
+}
+
+@Test
+@MainActor
+@available(macOS 12.0, *)
+func alternatingBorderedRowsDiffer() throws {
+    for alternates in [true, false] {
+        let list = List { threeRows() }
+            .listStyle(.bordered(alternatesRowBackgrounds: alternates))
+        try withList(list) { _, host, _ in
+            let image = try bitmap(of: host)
+            let rows = try [16.0, 46.0, 76.0].map { try color(image, x: 70, y: $0) }
+            #expect((rows[0] != rows[1]) == alternates)
+            #expect(rows[0] == rows[2])
+        }
+    }
+}
 #endif

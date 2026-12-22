@@ -32,6 +32,18 @@ public nonisolated struct List<SelectionValue: Hashable, Content: View>: View {
 
     @MainActor
     public var body: some View {
+        if style.appearance == .bordered {
+            // The padding keeps the rows and the platform viewport off the border.
+            scroller
+                .padding(1)
+                .border(Color(NSColor.separatorColor), width: 1)
+        } else {
+            scroller
+        }
+    }
+
+    @MainActor
+    private var scroller: some View {
         ScrollView {
             if style.appearance == .sidebar {
                 _VariadicView.Tree(SidebarListRoot(selection: selection)) { content }
@@ -144,7 +156,7 @@ extension ListRows: View {
                 }
             }
         }
-        .padding(.horizontal, style.appearance == .automatic ? 0 : 8)
+        .padding(.horizontal, style.insetsRows ? 8 : 0)
         .padding(.vertical, style.appearance == .sidebar ? 6 : 0)
     }
 
@@ -153,7 +165,7 @@ extension ListRows: View {
         let selected = row.selectionValue.map { selection.contains($0) } ?? false
         let background = rowBackground(selected: selected, index: row.index)
         let view = row.content
-            .padding(.horizontal, style.appearance == .automatic ? 0 : 8)
+            .padding(.horizontal, style.insetsRows ? 8 : 0)
             .frame(maxWidth: .infinity, minHeight: max(0, minimumRowHeight), alignment: .leading)
             .background(rowHighlight(background), alignment: .center)
         if let value = row.selectionValue, selection.isSelectable, isEnabled {
@@ -177,10 +189,10 @@ extension ListRows: View {
 
     @ViewBuilder
     private func rowHighlight(_ color: Color) -> some View {
-        if style.appearance == .automatic {
-            color
-        } else {
+        if style.insetsRows {
             RoundedRectangle(cornerRadius: 6).fill(color)
+        } else {
+            color
         }
     }
 
