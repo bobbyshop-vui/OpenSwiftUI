@@ -134,6 +134,50 @@ struct AppKitAccessibilityModifierTests {
     }
 
     @Test
+    func anActionAfterALabelMakesThatElementPressable() throws {
+        var presses = 0
+        let element = try onlyElement(box.accessibilityLabel("Play").accessibilityAction { presses += 1 })
+        #expect(element.accessibilityLabel() == "Play")
+        #expect(children(of: element).isEmpty)
+        #expect(element.accessibilityPerformPress())
+        #expect(presses == 1)
+    }
+
+    @Test
+    func valueAndNamedActionAfterALabelDescribeOneElement() throws {
+        var performed: [String] = []
+        let element = try onlyElement(
+            box.accessibilityLabel("Play")
+                .accessibilityValue(Text(verbatim: "On"))
+                .accessibilityAction(named: "Reset") { performed.append("reset") }
+        )
+        #expect(element.accessibilityLabel() == "Play")
+        #expect(element.accessibilityValue() as? String == "On")
+        #expect(children(of: element).isEmpty)
+        let custom = try #require(element.accessibilityCustomActions())
+        #expect(custom.map(\.name) == ["Reset"])
+        _ = custom.first?.handler?()
+        #expect(performed == ["reset"])
+    }
+
+    @Test
+    func combineNamesLaterDefaultActionsAfterTheirChild() throws {
+        var performed: [String] = []
+        let element = try onlyElement(
+            VStack {
+                box.accessibilityLabel("First").accessibilityAction { performed.append("first") }
+                box.accessibilityLabel("Second").accessibilityAction { performed.append("second") }
+            }
+            .accessibilityElement(children: .combine)
+        )
+        #expect(element.accessibilityPerformPress())
+        let custom = try #require(element.accessibilityCustomActions())
+        #expect(custom.map(\.name) == ["Second"])
+        _ = custom.first?.handler?()
+        #expect(performed == ["first", "second"])
+    }
+
+    @Test
     func aHiddenChildDoesNotHideItsStack() throws {
         let element = try onlyElement(
             VStack {

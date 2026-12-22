@@ -15,6 +15,23 @@ public import AppKit
 import OpenSwiftUI_SPI
 import COpenSwiftUI
 
+private final class AccessibilityPressElement: NSAccessibilityElement {
+    var press: (() -> Void)?
+
+    // Darling's NSAccessibilityElement does not declare the method.
+    #if OPENSWIFTUI_DARLING
+    @objc func accessibilityPerformPress() -> Bool {
+        press?()
+        return press != nil
+    }
+    #else
+    override func accessibilityPerformPress() -> Bool {
+        press?()
+        return press != nil
+    }
+    #endif
+}
+
 /// An AppKit view that hosts a OpenSwiftUI view hierarchy.
 ///
 /// You use `NSHostingView` objects to integrate OpenSwiftUI views into your
@@ -65,7 +82,31 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
                 // Children that say nothing must not leave an empty group behind.
                 guard attachment.hasContent else { return [] }
             }
-            let element = NSAccessibilityElement()
+            let element: NSAccessibilityElement
+            if let action = attachment.actions.first(where: { $0.name == nil }) {
+                let pressable = AccessibilityPressElement()
+                pressable.press = action.handler
+                element = pressable
+            } else {
+                element = NSAccessibilityElement()
+            }
+            let customActions = attachment.actions.compactMap { action -> NSAccessibilityCustomAction? in
+                guard case let .verbatim(name) = action.name else { return nil }
+                #if OPENSWIFTUI_DARLING
+                return NSAccessibilityCustomAction(name: name) { _ in
+                    action.handler()
+                    return true
+                }
+                #else
+                return NSAccessibilityCustomAction(name: name) {
+                    action.handler()
+                    return true
+                }
+                #endif
+            }
+            if !customActions.isEmpty {
+                element.setAccessibilityCustomActions(customActions)
+            }
             #if OPENSWIFTUI_DARLING
             element.setAccessibilityRole("AXGroup")
             #else

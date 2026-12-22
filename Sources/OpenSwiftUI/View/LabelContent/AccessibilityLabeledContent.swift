@@ -175,6 +175,9 @@ public struct AccessibilityAttachmentModifier: PrimitiveViewModifier, MultiViewM
             attachment.label = attachment.label?.resolved(in: environment)
             attachment.hint = attachment.hint?.resolved(in: environment)
             attachment.value = attachment.value?.resolved(in: environment)
+            for index in attachment.actions.indices {
+                attachment.actions[index].name = attachment.actions[index].name?.resolved(in: environment)
+            }
             if attachment.needsElement {
                 var rect = CGRect(origin: .zero, size: size.value)
                 rect.convert(to: .global, transform: transform.withPosition(position))
@@ -215,14 +218,21 @@ package struct AccessibilityAttachment {
     var hint: Label?
     var value: Label?
     var behavior: AccessibilityChildBehavior?
+    var actions: [Action] = []
     var frame: CGRect?
     /// The geometry attributes of the content, which tell apart the views of nested attachments.
     var view: [AnyAttribute] = []
     package var traits: AccessibilityTraits = []
     package var removedTraits: AccessibilityTraits = []
 
+    /// The default action has no name.
+    struct Action {
+        var name: Label?
+        var handler: () -> Void
+    }
+
     var hasContent: Bool {
-        identifier != nil || label != nil || hint != nil || value != nil
+        identifier != nil || label != nil || hint != nil || value != nil || !actions.isEmpty
     }
 
     var needsElement: Bool {

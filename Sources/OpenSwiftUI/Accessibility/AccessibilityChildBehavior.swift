@@ -49,6 +49,22 @@ extension AccessibilityAttachment {
         result.label = label ?? .joining(children.compactMap(\.label))
         result.hint = hint ?? .joining(children.compactMap(\.hint))
         result.value = value ?? .joining(children.compactMap(\.value))
+        var hasDefault = actions.contains { $0.name == nil }
+        for child in children {
+            for var action in child.actions {
+                // Only one default action: later ones are named after their child.
+                if action.name == nil {
+                    if !hasDefault {
+                        hasDefault = true
+                    } else if let label = child.label {
+                        action.name = label
+                    } else {
+                        continue
+                    }
+                }
+                result.actions.append(action)
+            }
+        }
         return result
     }
 }

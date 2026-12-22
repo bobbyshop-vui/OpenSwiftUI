@@ -14,6 +14,8 @@ extension AccessibilityAttachment {
         result.hint = outer.hint ?? hint
         result.value = outer.value ?? value
         result.frame = outer.frame ?? frame
+        let hasOuterDefault = outer.actions.contains { $0.name == nil }
+        result.actions = outer.actions + actions.filter { $0.name != nil || !hasOuterDefault }
         return result
     }
 }
