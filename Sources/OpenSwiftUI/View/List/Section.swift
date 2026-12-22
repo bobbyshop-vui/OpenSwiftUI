@@ -77,6 +77,26 @@ extension Section where Parent: View, Content: View, Footer: View {
     }
 }
 
+// The titled initializers are ported from OpenSwiftUIProject/OpenSwiftUI (MIT License),
+// View/Section/Section.swift, by Kyle (commit 80211c58).
+@available(OpenSwiftUI_v5_0, *)
+extension Section where Parent == Text, Content: View, Footer == EmptyView {
+    nonisolated public init(_ titleKey: LocalizedStringKey, isExpanded: Binding<Bool>,
+                            @ViewBuilder content: () -> Content) {
+        self.init(isExpanded: isExpanded, content: content) {
+            Text(titleKey)
+        }
+    }
+
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, isExpanded: Binding<Bool>,
+                                               @ViewBuilder content: () -> Content) {
+        self.init(isExpanded: isExpanded, content: content) {
+            Text(title)
+        }
+    }
+}
+
 // Ported from OpenSwiftUIProject/OpenSwiftUI (MIT License), View/Section/Section.swift, commit 31bca7ac.
 @available(OpenSwiftUI_v1_0, *)
 @usableFromInline
