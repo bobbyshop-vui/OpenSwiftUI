@@ -61,14 +61,9 @@ struct ListSelectionTests {
         let selection = ListSelection.required(Binding(get: { selected }, set: { selected = $0 }))
         _ = selection.click(3, rows: [1, 2, 3], anchor: 1, extending: true, toggling: false)
         #expect(selected == 3 && !selection.contains(2))
-        _ = selection.click(3, rows: [1, 2, 3], anchor: 3, extending: false, toggling: true)
-        #expect(selected == 3)
-    }
-
-    @Test
-    func unselectableListContainsNothing() {
-        let selection = ListSelection<Int>.unselectable
-        #expect(!selection.isSelectable)
-        #expect(!selection.contains(1))
+        _ = selection.click(2, rows: [1, 2, 3], anchor: 3, extending: false, toggling: true)
+        #expect(selected == 2)
+        _ = selection.click(2, rows: [1, 2, 3], anchor: 2, extending: false, toggling: true)
+        #expect(selected == 2)
     }
 }

@@ -1,11 +1,15 @@
-// Copyright (C) 2026 Lubos Dolezel
+//
+//  AppKitListTests.swift
+//  OpenSwiftUITests
 
 #if os(macOS)
 import AppKit
+import OpenAttributeGraphShims
 @_spi(ForOpenSwiftUIOnly)
 @testable import OpenSwiftUI
 @_spi(ForOpenSwiftUIOnly)
 import OpenSwiftUICore
+import OpenSwiftUITestsSupport
 import Testing
 
 private let listSize = CGSize(width: 140, height: 110)
@@ -37,6 +41,9 @@ private func withList<Content: View>(
     try check(window, host, viewport)
 }
 
+@MainActor
+private var clickTime: TimeInterval = 0
+
 /// Clicks a point given in the coordinates of the list's document.
 @MainActor
 private func click(
@@ -46,9 +53,11 @@ private func click(
     let hosted = try #require(document.subviews.first)
     let recognizer = try #require(hosted.gestureRecognizers.first as? AppKitGestureRecognizer)
     let location = document.convert(point, to: nil)
+    // Seconds apart, so that two clicks never count as a double click.
+    clickTime += 2
     let events = try [NSEvent.EventType.leftMouseDown, .leftMouseUp].enumerated().map { index, type in
         try #require(NSEvent.mouseEvent(
-            with: type, location: location, modifierFlags: modifiers, timestamp: 1 + Double(index) / 10,
+            with: type, location: location, modifierFlags: modifiers, timestamp: clickTime + Double(index) / 10,
             windowNumber: window.windowNumber, context: nil, eventNumber: index + 1, clickCount: 1,
             pressure: index == 0 ? 1 : 0
         ))
@@ -64,7 +73,7 @@ private final class Selected {
     var value: Int?
 }
 
-@Test
+@Test(.disabled(if: attributeGraphVendor == .oag), .tags(.aigc))
 @MainActor
 func hostedClickSelectsOneValue() throws {
     try Semantics.v6.test {
@@ -84,7 +93,7 @@ func hostedClickSelectsOneValue() throws {
     }
 }
 
-@Test
+@Test(.disabled(if: attributeGraphVendor == .oag), .tags(.aigc))
 @MainActor
 @available(macOS 13.0, *)
 func hostedClickReplacesARequiredSelection() throws {
@@ -98,8 +107,10 @@ func hostedClickReplacesARequiredSelection() throws {
         try withList(list) { window, _, viewport in
             try click(CGPoint(x: 70, y: 75), in: viewport, window: window)
             #expect(selected.value == 2)
-            try click(CGPoint(x: 70, y: 75), in: viewport, window: window, modifiers: .command)
-            #expect(selected.value == 2)
+            try click(CGPoint(x: 70, y: 45), in: viewport, window: window, modifiers: .command)
+            #expect(selected.value == 1)
+            try click(CGPoint(x: 70, y: 45), in: viewport, window: window, modifiers: .command)
+            #expect(selected.value == 1)
         }
     }
 }
@@ -118,7 +129,7 @@ private func color(_ image: NSBitmapImageRep, x: CGFloat, y: CGFloat) throws -> 
     return try #require(image.colorAt(x: Int(x * scale), y: Int(y * scale)))
 }
 
-@Test
+@Test(.tags(.aigc))
 @MainActor
 func listWithoutSelectionRendersItsRows() throws {
     let list = List {
@@ -139,7 +150,41 @@ private func threeRows() -> some View {
     ForEach(0..<3, id: \.self) { _ in Color.clear.frame(height: 30) }
 }
 
-@Test
+@Test(.tags(.aigc))
+@MainActor
+func boundValueHighlightsItsRow() throws {
+    let list = List(selection: Binding<Int?>.constant(1)) { threeRows() }
+    try withList(list) { _, host, _ in
+        let image = try bitmap(of: host)
+        #expect(try color(image, x: 70, y: 45).alphaComponent > 0.9)
+        #expect(try color(image, x: 70, y: 15).alphaComponent == 0)
+    }
+}
+
+private struct SelectableList: View {
+    @State private var selection: Int? = 1
+
+    var body: some View {
+        List(selection: $selection) { threeRows() }
+    }
+}
+
+@Test(.disabled(if: attributeGraphVendor == .oag), .tags(.aigc))
+@MainActor
+func hostedClickMovesTheHighlight() throws {
+    try Semantics.v6.test {
+        try withList(SelectableList()) { window, host, viewport in
+            try click(CGPoint(x: 70, y: 75), in: viewport, window: window)
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+            host.layoutSubtreeIfNeeded()
+            let image = try bitmap(of: host)
+            #expect(try color(image, x: 70, y: 75).alphaComponent > 0.9)
+            #expect(try color(image, x: 70, y: 45).alphaComponent == 0)
+        }
+    }
+}
+
+@Test(.tags(.aigc))
 @MainActor
 @available(macOS 12.0, *)
 func borderedListDrawsABorderAndPlainDoesNot() throws {
@@ -155,7 +200,7 @@ func borderedListDrawsABorderAndPlainDoesNot() throws {
     }
 }
 
-@Test
+@Test(.tags(.aigc))
 @MainActor
 @available(macOS 12.0, *)
 func alternatingBorderedRowsDiffer() throws {

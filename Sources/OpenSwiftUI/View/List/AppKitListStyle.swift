@@ -87,7 +87,6 @@ struct AppKitListStyle: Sendable {
         case automatic
         case inset
         case sidebar
-        case plain
         case bordered
     }
 
@@ -112,8 +111,6 @@ struct AppKitListStyle: Sendable {
             self.init(appearance: .inset, alternatesRows: inset.alternatesRows)
         } else if style is SidebarListStyle {
             self.init(appearance: .sidebar, alternatesRows: nil)
-        } else if style is PlainListStyle {
-            self.init(appearance: .plain, alternatesRows: nil)
         } else if #available(OpenSwiftUI_v3_0, *), let bordered = style as? BorderedListStyle {
             self.init(appearance: .bordered, alternatesRows: bordered.alternatesRows)
         } else {
