@@ -161,6 +161,15 @@ private struct Fixture<Content: View> {
             RunLoop.current.run(until: Date().addingTimeInterval(0.02))
         } while !condition() && Date() < end
     }
+
+    // Suspends, so that work on the main queue runs.
+    func settleMainQueue(until condition: () -> Bool) async throws {
+        let end = Date().addingTimeInterval(3)
+        repeat {
+            layoutTree(host)
+            try await Task.sleep(nanoseconds: 20_000_000)
+        } while !condition() && Date() < end
+    }
 }
 
 @MainActor
@@ -318,15 +327,15 @@ struct AppKitPreferenceBridgeTests {
 
     @Test
     @available(macOS 11.0, *)
-    func nestedHostToolbarReachesTheWindow() {
+    func nestedHostToolbarReachesTheWindow() async throws {
         let fixture = Fixture(rootView: ToolbarProbe(showsScrollView: true))
         defer { fixture.window.close() }
 
-        fixture.settle { fixture.window.toolbar != nil }
+        try await fixture.settleMainQueue { fixture.window.toolbar != nil }
         #expect(fixture.window.toolbar != nil)
 
         fixture.host.rootView = ToolbarProbe(showsScrollView: false)
-        fixture.settle { fixture.window.toolbar == nil }
+        try await fixture.settleMainQueue { fixture.window.toolbar == nil }
         #expect(fixture.window.toolbar == nil)
     }
 }
