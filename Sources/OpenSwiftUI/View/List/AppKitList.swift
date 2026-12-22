@@ -181,11 +181,7 @@ extension ListRows: View {
                 .rotationEffect(.degrees(expansion.wrappedValue ? 90 : 0))
                 .frame(width: 16, height: 16)
                 .contentShape(Rectangle())
-                .onTapGesture {
-                    if isEnabled {
-                        expansion.wrappedValue.toggle()
-                    }
-                }
+                .onTapGesture { expansion.wrappedValue.toggle() }
                 .padding(.trailing, 8)
         }
     }
