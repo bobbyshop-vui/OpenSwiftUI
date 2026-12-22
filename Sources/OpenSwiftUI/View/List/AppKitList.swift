@@ -118,11 +118,16 @@ extension ListRows: View {
     var body: some View {
         var occurrences: [AnyHashable: Int] = [:]
         let rows = children.enumerated().compactMap { index, child -> Row? in
+            if style.appearance == .sidebar, child[IsEmptyViewTraitKey.self] { return nil }
+            // Child IDs can repeat across separate section sublists. Hidden rows count
+            // too, or collapsing a section would hand its IDs to later rows.
+            let childID = child.id
+            let occurrence = occurrences[childID, default: 0]
+            occurrences[childID] = occurrence + 1
             let isSectionHeading: Bool
             var isSectionHeader = false
             var expansion: Binding<Bool>?
             if style.appearance == .sidebar {
-                if child[IsEmptyViewTraitKey.self] { return nil }
                 if #available(OpenSwiftUI_v4_0, *) {
                     isSectionHeader = child[IsSectionHeaderTraitKey.self]
                     isSectionHeading = isSectionHeader || child[IsSectionFooterTraitKey.self]
@@ -145,10 +150,6 @@ extension ListRows: View {
                 case .untagged: value = child.id(as: Value.self)
                 }
             }
-            // Child IDs can repeat across separate section sublists.
-            let childID = child.id
-            let occurrence = occurrences[childID, default: 0]
-            occurrences[childID] = occurrence + 1
             return Row(id: .init(childID: childID, occurrence: occurrence), content: child,
                        selectionValue: value, index: index, isSectionHeading: isSectionHeading,
                        isSectionHeader: isSectionHeader, expansion: expansion)
@@ -161,7 +162,7 @@ extension ListRows: View {
                         .foregroundColor(.secondary)
                         .padding(.horizontal, 8)
                         .padding(.top, 6)
-                        .frame(maxWidth: .infinity, minHeight: row.isSectionHeader ? minimumHeaderHeight : nil,
+                        .frame(maxWidth: .infinity, minHeight: row.isSectionHeader ? minimumHeaderHeight.map { max(0, $0) } : nil,
                                alignment: .leading)
                         .overlay(disclosure(row.isSectionHeader ? row.expansion : nil), alignment: .trailing)
                 } else {

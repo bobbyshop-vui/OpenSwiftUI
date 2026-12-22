@@ -5,7 +5,9 @@ public import OpenSwiftUICore
 /// Groups related views with an optional header and footer.
 ///
 /// A section with an `isExpanded` binding collapses only in a list with the
-/// sidebar style; in other lists and containers it stays expanded.
+/// sidebar style; in other lists and containers it stays expanded. The binding
+/// of a section nested in another section is ignored: its rows are hidden only
+/// with the outer section.
 @available(OpenSwiftUI_v1_0, *)
 public struct Section<Parent, Content, Footer> {
     public typealias Body = Never
