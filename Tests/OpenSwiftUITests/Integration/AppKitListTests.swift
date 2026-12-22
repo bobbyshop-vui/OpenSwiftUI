@@ -375,7 +375,8 @@ func collapsingASectionKeepsTheRowsOfTheNext(inForEach: Bool) throws {
         #expect(model.secondSectionAppearances == 2)
         model.sections[0] = true
         update(host)
-        #expect(try !isBlue(host, y: 48) && isDrawn(host, x: 70, y: 48))
+        #expect(try !isBlue(host, y: 48))
+        #expect(try isDrawn(host, x: 70, y: 48))
         #expect(try isBlue(host, y: 124))
     }
 }
