@@ -45,7 +45,6 @@ public struct SequenceGesture<First, Second>: PrimitiveGesture, Gesture where Fi
         secondInputs.events = Attribute(SequenceEvents(
             events: inputs.events, phase: outputs1.phase, resetSeed: inputs.resetSeed, seen: [], lastResetSeed: 0
         ))
-        secondInputs.resetSeed = Attribute(SequenceResetSeed(resetSeed: inputs.resetSeed, phase: outputs1.phase))
         // The second gesture can take over a press that began during the first.
         secondInputs.options.insert(.allowsIncompleteEventSequences)
         let outputs2 = Second.makeDebuggableGesture(
@@ -116,14 +115,6 @@ private struct SequenceEvents<V>: StatefulRule {
 }
 
 /// Starts the second gesture afresh when the first ends.
-private struct SequenceResetSeed<V>: Rule {
-    @Attribute var resetSeed: UInt32
-    @Attribute var phase: GesturePhase<V>
-
-    // Doubled, so that the seed of an ended first gesture differs from the next one of the sequence.
-    var value: UInt32 { resetSeed &* 2 &+ (phase.isEnded ? 1 : 0) }
-}
-
 private struct SequencePhase<First, Second>: Rule where First: Gesture, Second: Gesture {
     @Attribute var phase1: GesturePhase<First.Value>
     @Attribute var phase2: GesturePhase<Second.Value>
