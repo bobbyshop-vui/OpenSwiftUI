@@ -22,6 +22,25 @@ struct LongPressAndSequenceGestureTests {
     }
 
     @Test
+    func longPressWaitsForInnerGesturesToFail() {
+        withFixture(LongPressGesture(minimumDuration: 0.5)) { fixture in
+            fixture.inheritedPhase.value = []
+            fixture.send(.began, time: 10)
+            #expect(fixture.phase == .possible(true))
+            fixture.time.value = Time(seconds: 10.6)
+            #expect(fixture.phase == .possible(true))
+            fixture.inheritedPhase.value = .failed
+            #expect(fixture.phase == .ended(true))
+        }
+    }
+
+    @Test
+    func longPressDefaults() {
+        let gesture = LongPressGesture()
+        #expect(gesture.minimumDuration == 0.5 && gesture.maximumDistance == 10)
+    }
+
+    @Test
     func longPressFailsOnAnEarlyRelease() {
         withFixture(LongPressGesture(minimumDuration: 0.5)) { fixture in
             fixture.send(.began, time: 10)
@@ -144,6 +163,7 @@ private struct Travel: Gesture {
 private final class Fixture<G: Gesture> {
     let events = Attribute(value: [EventID: any EventType]())
     let resetSeed = Attribute(value: UInt32.zero)
+    let inheritedPhase = Attribute(value: _GestureInputs.InheritedPhase.failed)
     let time = Attribute(value: Time.zero)
     let binding = EventBinding(responder: ViewResponder())
     let outputs: _GestureOutputs<G.Value>
@@ -160,7 +180,7 @@ private final class Fixture<G: Gesture> {
             events: events,
             time: time,
             resetSeed: resetSeed,
-            inheritedPhase: Attribute(value: .failed),
+            inheritedPhase: inheritedPhase,
             gesturePreferenceKeys: Attribute(value: PreferenceKeys())
         )
         outputs = G._makeGesture(gesture: _GraphValue(Attribute(value: gesture)), inputs: inputs)
