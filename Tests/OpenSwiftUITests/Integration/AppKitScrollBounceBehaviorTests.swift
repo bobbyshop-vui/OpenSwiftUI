@@ -27,13 +27,13 @@ private func elasticity<Content: View>(_ content: Content) throws -> [NSScrollVi
 }
 
 @MainActor
-@available(macOS 13.3, *)
 struct AppKitScrollBounceBehaviorTests {
     private func scroll(height: CGFloat) -> some View {
         ScrollView { Color.red.frame(width: 50, height: height) }
     }
 
     @Test
+    @available(macOS 13.3, *)
     func systemBehaviorIsTheDefault() throws {
         #expect(try elasticity(scroll(height: 20)) == [.automatic, .automatic])
         let reset = scroll(height: 20).scrollBounceBehavior(.automatic).scrollBounceBehavior(.always)
@@ -41,6 +41,7 @@ struct AppKitScrollBounceBehaviorTests {
     }
 
     @Test
+    @available(macOS 13.3, *)
     func basedOnSizeStopsBouncingWhenTheContentFits() throws {
         #expect(try elasticity(scroll(height: 20).scrollBounceBehavior(.basedOnSize)) == [.automatic, .none])
         #expect(try elasticity(scroll(height: 110).scrollBounceBehavior(.basedOnSize)) == [.automatic, .none])
@@ -48,6 +49,7 @@ struct AppKitScrollBounceBehaviorTests {
     }
 
     @Test
+    @available(macOS 13.3, *)
     func axesAreSetOneByOne() throws {
         let both = scroll(height: 20)
             .scrollBounceBehavior(.always, axes: .horizontal)
