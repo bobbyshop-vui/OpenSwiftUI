@@ -114,7 +114,6 @@ private struct SequenceEvents<V>: StatefulRule {
     }
 }
 
-/// Starts the second gesture afresh when the first ends.
 private struct SequencePhase<First, Second>: Rule where First: Gesture, Second: Gesture {
     @Attribute var phase1: GesturePhase<First.Value>
     @Attribute var phase2: GesturePhase<Second.Value>
