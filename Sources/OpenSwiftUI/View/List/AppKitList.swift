@@ -131,7 +131,7 @@ extension ListRows: View {
     private func selectableRow(_ row: Row, rows: [Row]) -> some View {
         let selected = row.selectionValue.map { selection?.wrappedValue.contains($0) ?? false } ?? false
         let background = rowBackground(selected: selected, index: row.index)
-        let view = row.content
+        let view = tintedRowContent(row)
             .padding(.horizontal, style.appearance == .automatic ? 0 : 8)
             .frame(maxWidth: .infinity, minHeight: max(0, minimumRowHeight), alignment: .leading)
             .background(rowHighlight(background), alignment: .center)
@@ -153,6 +153,20 @@ extension ListRows: View {
             )
         } else {
             view
+        }
+    }
+
+    @ViewBuilder
+    private func tintedRowContent(_ row: Row) -> some View {
+        if #available(OpenSwiftUI_v3_0, *), let itemTint = row.content[ListItemTintTraitKey.self] {
+            switch itemTint.effect {
+            case let .fixed(color), let .preferred(color):
+                row.content.tint(color)
+            case .monochrome:
+                row.content.tint(.primary)
+            }
+        } else {
+            row.content
         }
     }
 
