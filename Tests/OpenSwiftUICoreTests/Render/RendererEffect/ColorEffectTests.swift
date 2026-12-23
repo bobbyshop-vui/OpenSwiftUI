@@ -41,6 +41,15 @@ struct ColorEffectTests {
     }
 
     @Test
+    func theViewFunctionsApplyTheEffects() {
+        let multiplied: Any = Color.red.colorMultiply(.blue)
+        let effect = (multiplied as? ModifiedContent<Color, _ColorMultiplyEffect>)?.modifier
+        #expect(effect == _ColorMultiplyEffect(color: .blue))
+        let mask: Any = Color.red.luminanceToAlpha()
+        #expect(mask is ModifiedContent<Color, _LuminanceToAlphaEffect>)
+    }
+
+    @Test
     func luminanceToAlphaIsItsFilter() {
         guard case .filter(.luminanceToAlpha) = _LuminanceToAlphaEffect().effectValue(size: .zero) else {
             Issue.record("Expected a luminance to alpha filter")
