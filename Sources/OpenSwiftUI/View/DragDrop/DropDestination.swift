@@ -18,18 +18,14 @@ extension View {
         isTargeted: @escaping (Bool) -> Void = { _ in }
     ) -> some View {
         let types = importedTypes(of: payloadType)
-        return onDrop(of: types, delegate: ActionDropDelegate(
-            contentTypes: types,
-            isTargeted: isTargeted,
-            action: { providers, location in
-                loadItems(of: payloadType, from: providers) { items in
-                    if !items.isEmpty {
-                        _ = action(items, location)
-                    }
+        return dropTarget(of: types, isTargeted: isTargeted) { providers, location in
+            loadItems(of: payloadType, from: providers) { items in
+                if !items.isEmpty {
+                    _ = action(items, location)
                 }
-                return !providers.isEmpty
             }
-        ))
+            return !providers.isEmpty
+        }
     }
 }
 
@@ -50,12 +46,7 @@ extension View {
         isTargeted: Binding<Bool>?,
         perform action: @escaping (_ providers: [NSItemProvider], _ location: CGPoint) -> Bool
     ) -> some View {
-        let types = contentTypes(supportedTypes)
-        return onDrop(of: types, delegate: ActionDropDelegate(
-            contentTypes: types,
-            isTargeted: { isTargeted?.wrappedValue = $0 },
-            action: action
-        ))
+        dropTarget(of: contentTypes(supportedTypes), isTargeted: { isTargeted?.wrappedValue = $0 }, perform: action)
     }
 
     /// Lets a delegate handle drags of the types with the given identifiers over this view.
@@ -72,35 +63,6 @@ extension DropInfo {
 
     public func itemProviders(for types: [String]) -> [NSItemProvider] {
         itemProviders(for: contentTypes(types))
-    }
-}
-
-@available(OpenSwiftUI_v1_4, *)
-nonisolated private struct ActionDropDelegate: DropDelegate {
-    var contentTypes: [UTType]
-    var isTargeted: (Bool) -> Void
-    var action: ([NSItemProvider], CGPoint) -> Bool
-
-    init(
-        contentTypes: [UTType],
-        isTargeted: @escaping (Bool) -> Void,
-        action: @escaping ([NSItemProvider], CGPoint) -> Bool
-    ) {
-        self.contentTypes = contentTypes
-        self.isTargeted = isTargeted
-        self.action = action
-    }
-
-    @MainActor
-    func dropEntered(info: DropInfo) { isTargeted(true) }
-
-    @MainActor
-    func dropExited(info: DropInfo) { isTargeted(false) }
-
-    @MainActor
-    func performDrop(info: DropInfo) -> Bool {
-        isTargeted(false)
-        return action(info.itemProviders(for: contentTypes), info.location)
     }
 }
 

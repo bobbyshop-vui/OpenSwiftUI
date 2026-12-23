@@ -124,6 +124,33 @@ struct DropDestinationTests {
     }
 
     @Test
+    func aDragThatEndsWithoutInformationIsNoLongerTargeted() async throws {
+        var targeted: [Bool] = []
+        let content = Color.red.dropDestination(for: String.self) { _, _ in true } isTargeted: { targeted.append($0) }
+        try await withHost(content) { host in
+            let drag = FakeDrag([(text, Data("one".utf8))], at: NSPoint(x: 30, y: 150))
+            #expect(host.draggingEntered(drag) == .copy)
+            host.draggingExited(nil)
+            #expect(targeted == [true, false])
+        }
+    }
+
+    @Test
+    func contentTypesGetTheLocation() async throws {
+        var locations: [CGPoint] = []
+        let content = Color.red.onDrop(of: [.utf8PlainText], isTargeted: nil) { _, location in
+            locations.append(location)
+            return true
+        }
+        try await withHost(content) { host in
+            let drag = FakeDrag([(text, Data("one".utf8))], at: NSPoint(x: 10, y: 190))
+            #expect(host.draggingEntered(drag) == .copy)
+            #expect(host.performDragOperation(drag))
+            #expect(locations == [CGPoint(x: 10, y: 10)])
+        }
+    }
+
+    @Test
     func aTypeThatIsNotDeclaredMatchesByItsName() async throws {
         let name = "org.example.openswiftui.undeclared"
         let content = Color.red.onDrop(of: [name], isTargeted: nil) { $0.count == 1 }
