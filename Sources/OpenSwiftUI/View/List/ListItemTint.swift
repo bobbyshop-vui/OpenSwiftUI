@@ -7,13 +7,13 @@ public import OpenSwiftUICore
 /// The value is recorded on the row and applied by `List` on macOS.
 @available(OpenSwiftUI_v2_0, *)
 public struct ListItemTint: Sendable {
-    package enum Storage: Equatable, Sendable {
+    enum Storage: Equatable, Sendable {
         case fixed(Color)
         case preferred(Color)
         case monochrome
     }
 
-    package let storage: Storage
+    let storage: Storage
 
     /// A tint that keeps the given color.
     public static func fixed(_ tint: Color) -> ListItemTint {

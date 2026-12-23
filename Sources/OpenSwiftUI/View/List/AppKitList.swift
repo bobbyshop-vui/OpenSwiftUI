@@ -189,12 +189,16 @@ extension ListRows: View {
 
     @ViewBuilder
     private func tintedRowContent(_ row: Row) -> some View {
-        if #available(OpenSwiftUI_v3_0, *), let itemTint = row.content[ListItemTintTraitKey.self] {
-            switch itemTint.storage {
-            case let .fixed(color), let .preferred(color):
-                row.content.tint(color)
-            case .monochrome:
-                row.content.tint(.primary)
+        if #available(OpenSwiftUI_v3_0, *) {
+            let tintColor: Color? = switch row.content[ListItemTintTraitKey.self]?.storage {
+            case let .fixed(color), let .preferred(color): color
+            case .monochrome: .primary
+            case nil: nil
+            }
+            row.content.transformEnvironment(\.tint) { value in
+                if let tintColor {
+                    value = AnyShapeStyle(tintColor)
+                }
             }
         } else {
             row.content
