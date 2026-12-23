@@ -92,11 +92,12 @@ private func withHosted<Content: View>(
     _ content: Content,
     check: (NSWindow, NSHostingView<Content>) throws -> Void
 ) throws {
+    _ = NSApplication.shared
     let frame = CGRect(x: 0, y: 0, width: 240, height: 200)
-    let host = NSHostingView(rootView: content)
-    host.frame = frame
     let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
+    let host = NSHostingView(rootView: content)
+    host.frame = frame
     window.contentView = host
     defer { window.close() }
     try check(window, host)
@@ -104,6 +105,7 @@ private func withHosted<Content: View>(
 #endif
 
 @MainActor
+@Suite(.serialized)
 struct ListItemTintTests {
     @Test
     func factoriesAndTraitDefault() {
