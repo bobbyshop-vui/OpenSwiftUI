@@ -20,7 +20,7 @@ public struct ContentUnavailableView<Label, Description, Actions>: View
         self.actions = actions()
     }
 
-    // GUESS: the fonts and distances.
+    // GUESS: the fonts, colors, distances and alignment, and that it fills the space it is given.
     public var body: some View {
         VStack(spacing: 12) {
             VStack(spacing: 6) {
@@ -29,9 +29,9 @@ public struct ContentUnavailableView<Label, Description, Actions>: View
                     .font(.callout)
                     .foregroundColor(.secondary)
             }
+            .multilineTextAlignment(.center)
             actions
         }
-        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
