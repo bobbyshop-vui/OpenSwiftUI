@@ -113,16 +113,26 @@ extension Stepper where Label == Text {
 /// The value one step up or down and inside `bounds`, or `nil` when it is already at or beyond that end.
 /// No arithmetic reaches past the end, where integers trap.
 private func steppedValue<V: Strideable>(_ value: V, by step: V.Stride, in bounds: ClosedRange<V>, up: Bool) -> V? {
-    // Limit: `distance(to:)` itself traps if the gap exceeds `V.Stride`, as for a `UInt` far below `UInt.max`.
     if up {
         guard value < bounds.upperBound else { return nil }
-        guard value.distance(to: bounds.upperBound) > step else { return bounds.upperBound }
+        if strideFits(from: value, to: bounds.upperBound), value.distance(to: bounds.upperBound) <= step { return bounds.upperBound }
         return max(value.advanced(by: step), bounds.lowerBound)
     } else {
         guard value > bounds.lowerBound else { return nil }
-        guard value.distance(to: bounds.lowerBound) < -step else { return bounds.lowerBound }
+        if strideFits(from: bounds.lowerBound, to: value), value.distance(to: bounds.lowerBound) >= -step { return bounds.lowerBound }
         return min(value.advanced(by: -step), bounds.upperBound)
     }
+}
+
+/// Whether `V.Stride` can hold the distance from `low` up to `high`. `distance(to:)` traps when it cannot, as from 0 to
+/// `UInt.max`; such a gap is longer than any step.
+private func strideFits<V: Strideable>(from low: V, to high: V) -> Bool {
+    func fits<T: FixedWidthInteger>(_ low: T) -> Bool {
+        let gap = T.Magnitude(truncatingIfNeeded: high as! T) &- T.Magnitude(truncatingIfNeeded: low)
+        return T.Stride(exactly: gap) != nil
+    }
+    guard let integer = low as? any FixedWidthInteger else { return true }
+    return fits(integer)
 }
 
 private struct AppKitStepper: NSViewRepresentable {

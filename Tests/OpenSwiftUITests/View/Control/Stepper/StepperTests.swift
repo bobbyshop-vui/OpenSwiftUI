@@ -105,6 +105,16 @@ struct StepperTests {
     }
 
     @Test
+    func aRangeWiderThanTheStepTypeCanBeStepped() throws {
+        let unsigned = Model(UInt(0), in: 0 ... UInt.max)
+        try unsigned.click(up: true)
+        #expect(unsigned.value == 1)
+        let signed = Model(Int.max, in: Int.min ... Int.max)
+        try signed.click(up: false)
+        #expect(signed.value == Int.max - 1)
+    }
+
+    @Test
     func aClickStartsFromTheValueAtThatTime() throws {
         let model = Model(4, in: 0 ... 10)
         let fixture = try model.show()
