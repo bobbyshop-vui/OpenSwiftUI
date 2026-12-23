@@ -108,6 +108,23 @@ struct GridColumnAlignment: LayoutValueKey {
     static var defaultValue: HorizontalAlignment? { nil }
 }
 
+/// Sets the horizontal alignment of the grid column that the modified cell is in.
+@available(OpenSwiftUI_v4_0, *)
+public struct _GridAlignmentModifier: ViewModifier {
+    var guide: HorizontalAlignment
+
+    package init(guide: HorizontalAlignment) {
+        self.guide = guide
+    }
+
+    nonisolated public func body(content: Content) -> some View {
+        content.layoutValue(key: GridColumnAlignment.self, value: guide)
+    }
+}
+
+@available(*, unavailable)
+extension _GridAlignmentModifier: Sendable {}
+
 @available(OpenSwiftUI_v4_0, *)
 extension View {
     /// Makes a cell span multiple columns.
