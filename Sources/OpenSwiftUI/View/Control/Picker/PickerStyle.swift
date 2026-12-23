@@ -139,7 +139,7 @@ extension PickerStyle where Self == RadioGroupPickerStyle {
 
 /// Shows every option in place, next to the other views of the container.
 ///
-/// On macOS that is a group of radio buttons. A `Menu` does not turn it into checked items yet.
+/// On macOS that is a group of radio buttons. Apple shows checked items inside a menu, which does not exist here yet.
 @available(OpenSwiftUI_v2_0, *)
 public struct InlinePickerStyle: PickerStyle {
     public init() {}
