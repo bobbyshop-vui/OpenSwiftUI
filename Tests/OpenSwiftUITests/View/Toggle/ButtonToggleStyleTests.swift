@@ -1,5 +1,8 @@
 // Copyright (C) 2026 Lubos Dolezel
 
+#if os(macOS)
+import AppKit
+#endif
 @testable import OpenSwiftUI
 @_spi(ForOpenSwiftUIOnly) import OpenSwiftUICore
 import Testing
@@ -43,3 +46,95 @@ struct ButtonToggleStyleTests {
         #expect(model.state == .off)
     }
 }
+
+#if os(macOS)
+@MainActor
+private final class LabelProbeView: NSView {
+    var born = 0
+    var generation = 0
+    var prominence = BackgroundProminence.standard
+}
+
+private struct LabelProbe: NSViewRepresentable {
+    let born: Int
+    let generation: Int
+    let prominence: BackgroundProminence
+
+    func makeNSView(context: Context) -> LabelProbeView {
+        LabelProbeView(frame: .zero)
+    }
+
+    func updateNSView(_ view: LabelProbeView, context: Context) {
+        view.born = born
+        view.generation = generation
+        view.prominence = prominence
+    }
+}
+
+/// `born` is state: it stays the first generation for as long as the label keeps its identity.
+private struct StatefulLabel: View {
+    let generation: Int
+    @Environment(\.backgroundProminence) private var prominence
+    @State private var born: Int
+
+    init(generation: Int) {
+        self.generation = generation
+        _born = State(initialValue: generation)
+    }
+
+    var body: some View {
+        LabelProbe(born: born, generation: generation, prominence: prominence)
+            .frame(width: 40, height: 20)
+    }
+}
+
+/// Shows views in a 200 by 100 window.
+@MainActor
+private final class Stage<Content: View> {
+    let host: NSHostingView<Content>
+    let window: NSWindow
+
+    init(_ content: Content) {
+        let frame = CGRect(x: 0, y: 0, width: 200, height: 100)
+        host = NSHostingView(rootView: content)
+        host.sizingOptions = []
+        host.frame = frame
+        window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+    }
+
+    func settle(until condition: () -> Bool) {
+        let end = Date(timeIntervalSinceNow: 3)
+        repeat {
+            host.layoutSubtreeIfNeeded()
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02))
+        } while !condition() && Date() < end
+    }
+}
+
+@MainActor
+private func labelProbe(in view: NSView) -> LabelProbeView? {
+    (view as? LabelProbeView) ?? view.subviews.lazy.compactMap { labelProbe(in: $0) }.first
+}
+
+extension ButtonToggleStyleTests {
+    @Test
+    func theLabelKeepsItsStateWhenTheToggleChanges() throws {
+        func content(_ generation: Int, _ isOn: Bool) -> some View {
+            Toggle(isOn: .constant(isOn)) { StatefulLabel(generation: generation) }
+                .toggleStyle(.button)
+        }
+        let stage = Stage(content(1, false))
+        defer { stage.window.close() }
+        for (generation, isOn) in [(1, false), (2, true), (3, false)] {
+            stage.host.rootView = content(generation, isOn)
+            stage.settle { labelProbe(in: stage.host)?.generation == generation }
+            let probe = try #require(labelProbe(in: stage.host))
+            #expect(probe.generation == generation)
+            #expect(probe.born == 1)
+            #expect(probe.prominence == (isOn ? .increased : .standard))
+        }
+    }
+}
+#endif
