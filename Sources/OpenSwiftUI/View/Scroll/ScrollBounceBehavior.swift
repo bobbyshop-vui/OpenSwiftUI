@@ -36,7 +36,8 @@ struct ScrollBounceBehaviors {
 
         func elasticity(contentLength: CGFloat, visibleLength: CGFloat) -> NSScrollView.Elasticity {
             if always { return .allowed }
-            return basedOnSize && contentLength <= visibleLength ? .none : .automatic
+            guard basedOnSize else { return .automatic }
+            return contentLength > visibleLength ? .allowed : .none
         }
     }
 }

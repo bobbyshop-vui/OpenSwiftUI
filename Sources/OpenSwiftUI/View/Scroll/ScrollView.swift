@@ -73,7 +73,11 @@ private struct AppKitScrollView<Content: View>: NSViewRepresentable {
     }
 
     private func configure(_ viewport: ScrollViewport<Content>, environment: EnvironmentValues) {
-        viewport.host.environmentOverride = environment
+        var contentEnvironment = environment
+        // Scroll views inside this one inherit the behavior only for the axes this one does not scroll.
+        if axes.contains(.horizontal) { contentEnvironment.scrollBounceBehavior.horizontal = .init() }
+        if axes.contains(.vertical) { contentEnvironment.scrollBounceBehavior.vertical = .init() }
+        viewport.host.environmentOverride = contentEnvironment
         viewport.flashesIndicatorsOnAppear = environment.flashScrollIndicatorsOnAppear
         viewport.bounceBehavior = environment.scrollBounceBehavior
         viewport.axes = axes
@@ -213,9 +217,9 @@ private final class ScrollViewport<Content: View>: NSScrollView {
         if host.frame.size != contentSize {
             host.setFrameSize(contentSize)
         }
-        horizontalScrollElasticity = bounceBehavior.horizontal
+        horizontalScrollElasticity = !axes.contains(.horizontal) ? .automatic : bounceBehavior.horizontal
             .elasticity(contentLength: contentSize.width, visibleLength: visible.width)
-        verticalScrollElasticity = bounceBehavior.vertical
+        verticalScrollElasticity = !axes.contains(.vertical) ? .automatic : bounceBehavior.vertical
             .elasticity(contentLength: contentSize.height, visibleLength: visible.height)
         let documentSize = CGSize(
             width: max(visible.width, contentSize.width),
