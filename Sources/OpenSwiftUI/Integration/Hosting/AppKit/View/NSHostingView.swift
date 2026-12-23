@@ -317,6 +317,22 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
 
     final override public var isFlipped: Bool { true }
 
+    open override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        MainActor.assumeIsolated { DropRouter.update(in: self, sender) }
+    }
+
+    open override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        MainActor.assumeIsolated { DropRouter.update(in: self, sender) }
+    }
+
+    open override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        MainActor.assumeIsolated { DropRouter.exit(in: self, sender) }
+    }
+
+    open override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        MainActor.assumeIsolated { DropRouter.perform(in: self, sender) }
+    }
+
     open override class var requiresConstraintBasedLayout: Bool { true }
 
     open override var layerContentsRedrawPolicy: NSView.LayerContentsRedrawPolicy {
@@ -1227,6 +1243,8 @@ extension NSHostingView {
 }
 
 // MARK: - NSHostingView + HitTestingLeafPlatformView [6.5.4]
+
+extension NSHostingView: DropDestinationContainer {}
 
 extension NSHostingView: HitTestingLeafPlatformView {
     var usesResponderForHitTesting: Bool {
