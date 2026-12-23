@@ -57,12 +57,13 @@ struct PopoverItemTests {
 
         try await show(Item(id: 1)) { shown.views[1]?.window != nil }
         let popover = try #require(shown.views[1]?.window)
-        #expect(popover !== window)
+        #expect(popover !== window && popover.isVisible)
         try await show(Item(id: 2)) { shown.views[2]?.window != nil }
         #expect(shown.views[2]?.window != nil)
         #expect(shown.views[1]?.window == nil)
-        try await show(nil) { shown.views[2]?.window == nil }
-        #expect(shown.views[2]?.window == nil)
+        // A closed popover keeps its content in a hidden window.
+        try await show(nil) { !popover.isVisible }
+        #expect(!popover.isVisible)
     }
 
     @Test
