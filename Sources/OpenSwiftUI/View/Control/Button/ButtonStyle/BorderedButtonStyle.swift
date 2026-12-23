@@ -41,6 +41,7 @@ struct BorderedButtonSurface<Label: View>: View {
     @Environment(\._buttonBorderShape) private var borderShape
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.groupedButtonMetrics) private var groupMetrics
+    @Environment(\.tintColor) private var tint
 
     var body: some View {
         #if os(macOS)
@@ -62,7 +63,8 @@ struct BorderedButtonSurface<Label: View>: View {
 
     private var surface: some View {
         let platter = Platter(borderShape: borderShape)
-        let accent = role == .destructive ? Color.red : Color.accentColor
+        // GUESS: a destructive button stays red whatever the tint is.
+        let accent = role == .destructive ? Color.red : tint ?? Color.accentColor
         return styledLabel
             .padding(.horizontal, groupMetrics?.horizontalInset ?? 8)
             .padding(.vertical, groupMetrics == nil ? 4 : 0)

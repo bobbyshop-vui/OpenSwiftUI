@@ -118,7 +118,38 @@ private func labelProbe(in view: NSView) -> LabelProbeView? {
     (view as? LabelProbeView) ?? view.subviews.lazy.compactMap { labelProbe(in: $0) }.first
 }
 
+/// The color in the middle of a 200 by 100 layer.
+@MainActor
+private func middleColor(of layer: CALayer) throws -> (red: UInt8, green: UInt8, blue: UInt8) {
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let context = try #require(CGContext(
+        data: nil, width: 200, height: 100, bitsPerComponent: 8, bytesPerRow: 800,
+        space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ))
+    layer.render(in: context)
+    let pixels = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+    let offset = 50 * 800 + 100 * 4
+    return (pixels[offset], pixels[offset + 1], pixels[offset + 2])
+}
+
 extension ButtonToggleStyleTests {
+    @Test
+    func theFilledButtonUsesTheTint() throws {
+        // The label is empty, so the middle of the button shows its fill.
+        let stage = Stage(Toggle(isOn: .constant(true)) { Color.clear.frame(width: 40, height: 20) }
+            .toggleStyle(.button)
+            .tint(Color(red: 0, green: 1, blue: 0))
+            .frame(width: 200, height: 100))
+        defer { stage.window.close() }
+        let layer = try #require(stage.host.layer)
+        stage.settle {
+            guard let color = try? middleColor(of: layer) else { return false }
+            return color.green > 200 && color.red < 80 && color.blue < 80
+        }
+        let color = try middleColor(of: layer)
+        #expect(color.green > 200 && color.red < 80 && color.blue < 80)
+    }
+
     @Test
     func theLabelKeepsItsStateWhenTheToggleChanges() throws {
         func content(_ generation: Int, _ isOn: Bool) -> some View {
