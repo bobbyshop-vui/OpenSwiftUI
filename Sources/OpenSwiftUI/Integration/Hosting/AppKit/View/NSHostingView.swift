@@ -507,6 +507,8 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
 
     private var isUpdatingConstraints = false
 
+    private var isSettingFrameSize = false
+
     private var isCreatingEnvironment = false
 
     private static var _presentationTime: Double {
@@ -559,6 +561,8 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
         let oldSize = frame.size
         super.setFrameSize(newSize)
         if oldSize != newSize {
+            isSettingFrameSize = true
+            defer { isSettingFrameSize = false }
             invalidateProperties([.size, .containerSize], mayDeferUpdate: false)
         }
     }
@@ -721,6 +725,7 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
             advanceTime(with: Time(seconds: CACurrentMediaTime()))
         }
         // TODO
+        var didDeferredUpdate = false
         NSAnimationContext.runAnimationGroup { context in
             context.allowsImplicitAnimation = false
             var iteration = 0
@@ -729,6 +734,9 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
                 isUpdating = true
                 render(targetTimestamp: nil)
                 isUpdating = false
+                if needsDeferredUpdate {
+                    didDeferredUpdate = true
+                }
                 if needsDeferredUpdate,
                    !viewGraph.updateRequiredMainThread,
                    isLinkedOnOrAfter(.v3),
@@ -739,6 +747,9 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
                 }
                 iteration += 1
             } while needsDeferredUpdate && iteration < 8
+        }
+        if didDeferredUpdate && !isSettingFrameSize {
+            invalidateIntrinsicContentSize()
         }
     }
 
@@ -1111,6 +1122,9 @@ open class NSHostingView<Content>: NSView, XcodeViewDebugDataProvider where Cont
         } else {
             needsUpdateConstraints = true
             needsLayout = true
+            if !isSettingFrameSize {
+                invalidateIntrinsicContentSize()
+            }
         }
     }
 
