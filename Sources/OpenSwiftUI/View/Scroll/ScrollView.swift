@@ -73,8 +73,13 @@ private struct AppKitScrollView<Content: View>: NSViewRepresentable {
     }
 
     private func configure(_ viewport: ScrollViewport<Content>, environment: EnvironmentValues) {
-        viewport.host.environmentOverride = environment
+        var contentEnvironment = environment
+        // Scroll views inside this one inherit the behavior only for the axes this one does not scroll.
+        if axes.contains(.horizontal) { contentEnvironment.scrollBounceBehavior.horizontal = .init() }
+        if axes.contains(.vertical) { contentEnvironment.scrollBounceBehavior.vertical = .init() }
+        viewport.host.environmentOverride = contentEnvironment
         viewport.flashesIndicatorsOnAppear = environment.flashScrollIndicatorsOnAppear
+        viewport.bounceBehavior = environment.scrollBounceBehavior
         viewport.axes = axes
         viewport.hasHorizontalScroller = showsIndicators && axes.contains(.horizontal)
         viewport.hasVerticalScroller = showsIndicators && axes.contains(.vertical)
@@ -106,11 +111,11 @@ private struct AppKitScrollView<Content: View>: NSViewRepresentable {
 
 @available(OpenSwiftUI_v1_0, *)
 private final class ScrollDocumentHost<Content: View>: NSHostingView<Content> {
-    weak var viewport: NSScrollView?
+    weak var viewport: ScrollViewport<Content>?
 
     override func invalidateIntrinsicContentSize() {
         super.invalidateIntrinsicContentSize()
-        viewport?.needsLayout = true
+        viewport?.contentNeedsLayout()
     }
 }
 
@@ -118,9 +123,11 @@ private final class ScrollDocumentHost<Content: View>: NSHostingView<Content> {
 private final class ScrollViewport<Content: View>: NSScrollView {
     let host: ScrollDocumentHost<Content>
     var axes: Axis.Set = .vertical
+    var bounceBehavior = ScrollBounceBehaviors()
     private let clip = ScrollClipView(frame: .zero)
     private let document = ScrollDocumentView(frame: .zero)
     private var didFlashIndicators = false
+    private var isLayingOutDocument = false
     var flashesIndicatorsOnAppear = false {
         didSet {
             #if OPENSWIFTUI_DARLING
@@ -201,15 +208,30 @@ private final class ScrollViewport<Content: View>: NSScrollView {
         flashScrollers()
     }
 
-    private func layoutDocument(in visible: CGSize) -> Bool {
+    func contentNeedsLayout() {
+        guard !isLayingOutDocument else { return }
+        needsLayout = true
+    }
+
+    private func contentSize(in visible: CGSize) -> CGSize {
         let measured = measure(width: visible.width, height: visible.height)
-        let contentSize = CGSize(
+        return CGSize(
             width: axes.contains(.horizontal) && measured.width.isFinite ? max(0, measured.width) : visible.width,
             height: axes.contains(.vertical) && measured.height.isFinite ? max(0, measured.height) : visible.height
         )
+    }
+
+    private func layoutDocument(in visible: CGSize) -> Bool {
+        isLayingOutDocument = true
+        defer { isLayingOutDocument = false }
+        let contentSize = contentSize(in: visible)
         if host.frame.size != contentSize {
             host.setFrameSize(contentSize)
         }
+        horizontalScrollElasticity = !axes.contains(.horizontal) ? .automatic : bounceBehavior.horizontal
+            .elasticity(contentLength: contentSize.width, visibleLength: visible.width)
+        verticalScrollElasticity = !axes.contains(.vertical) ? .automatic : bounceBehavior.vertical
+            .elasticity(contentLength: contentSize.height, visibleLength: visible.height)
         let documentSize = CGSize(
             width: max(visible.width, contentSize.width),
             height: max(visible.height, contentSize.height)
